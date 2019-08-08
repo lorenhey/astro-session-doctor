@@ -1,326 +1,346 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme-pref="system" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AstroSessionDoctor (ASD) v2.0.0 — Astronomical Session Autopsy & QA Workbench</title>
-  <meta name="description" content="Client-side astronomical acquisition session autopsy, PSF/FWHM timeline, PHD2 guiding RMS diagnosis, and optical quality assurance workbench.">
+  <title>astro-session-doctor — Astronomical Acquisition Session Audit</title>
+  <meta name="description" content="Client-side audit and cross-evidence diagnosis for astronomical acquisition sessions: PSF/FWHM timeline, ambient thermal drift, PHD2 guiding RMS, focal-plane tilt, and sky transparency.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cline x1='16' y1='3' x2='16' y2='29' stroke='%23fff' stroke-width='1.5'/%3E%3Cline x1='3' y1='16' x2='29' y2='16' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem('asd-theme') || 'system';
+        if (pref !== 'system' && pref !== 'light' && pref !== 'dark') pref = 'system';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;
+        document.documentElement.dataset.themePref = pref;
+        document.documentElement.dataset.theme = resolved;
+      } catch (e) {
+        document.documentElement.dataset.themePref = 'system';
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
-  
-  <!-- KaTeX for beautiful astronomical equations -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
 </head>
 <body>
+  <div class="page-shell">
 
-  <!-- App Header -->
-  <header class="app-header">
-    <div class="brand">
-      <span class="brand-icon">🩺✨</span>
-      <div>
-        <div style="display: flex; align-items: center;">
-          <span class="brand-title">AstroSessionDoctor</span>
-          <span class="brand-version">v2.0.0</span>
-        </div>
-        <div style="font-size: 0.76rem; color: var(--text-dim); font-weight: 500;">
-          Astronomical Session Autopsy &amp; Quality Assurance Workbench
-        </div>
-      </div>
-    </div>
-
-    <div class="header-controls">
-      <div class="session-selector-group">
-        <label for="sessionSelect" class="selector-label">Acquisition Session:</label>
-        <select id="sessionSelect" class="session-select"></select>
+    <aside class="sidebar" aria-label="Session controls and index">
+      <div class="sidebar-sticky">
+      <div class="site-identity">
+        <div class="site-name">astro-session-doctor</div>
+        <div class="site-meta">v2.0.0 &middot; Session Audit &amp; QA</div>
+        <p class="site-desc">Cross-evidence correlation of PSF, guiding, thermal drift, field flatness, and sky transparency.</p>
       </div>
 
-      <div class="btn-group">
-        <button id="btnExportJson" class="btn" title="Export autopsy report and metrics in JSON format">
-          <span>📥</span> JSON
-        </button>
-        <button id="btnExportCsv" class="btn" title="Export subframe metrics in CSV format">
-          <span>📊</span> CSV
-        </button>
-        <button id="btnCopySummary" class="btn btn-primary" title="Copy clinical autopsy summary to clipboard">
-          <span>📋</span> Copy Report
-        </button>
+      <fieldset class="control-group">
+        <legend>Theme</legend>
+        <div class="theme-toggle" role="group" aria-label="Color theme">
+          <button type="button" class="theme-btn" data-theme-btn="system" aria-pressed="true">System</button>
+          <button type="button" class="theme-btn" data-theme-btn="light" aria-pressed="false">Light</button>
+          <button type="button" class="theme-btn" data-theme-btn="dark" aria-pressed="false">Dark</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="control-group">
+        <legend>Session Input</legend>
+        <label for="sessionSelect" class="field-label">Synthetic reference sessions</label>
+        <select id="sessionSelect" class="native-select"></select>
+
+        <div class="upload-block" id="dropZone" tabindex="0" role="button" aria-label="Load local JSON, CSV, or PHD2 GuideLog file">
+          <div class="upload-title">Load local file</div>
+          <div class="upload-hint">Drop or select <code>.json</code>, <code>.csv</code>, or PHD2 <code>.txt</code></div>
+          <input type="file" id="fileInput" accept=".json,.csv,.txt" hidden>
+        </div>
+
+        <div id="statusMessage" class="status-line" role="status" aria-live="polite"></div>
+      </fieldset>
+
+      <nav class="section-index" aria-label="Audit report sections">
+        <div class="index-heading">Contents</div>
+        <ol>
+          <li><a href="#sec-metadata">Metadata &amp; Optical Train</a></li>
+          <li><a href="#sec-findings">Diagnostic Findings</a></li>
+          <li><a href="#sec-timeline">PSF &amp; Thermal Timeline</a></li>
+          <li><a href="#sec-guiding-field">Guiding &amp; Field Map</a></li>
+          <li><a href="#sec-sky">Sky &amp; Transparency</a></li>
+          <li><a href="#sec-subframes">Statistics &amp; Subframe Filter</a></li>
+          <li><a href="#sec-definitions">Metric Definitions &amp; CLI</a></li>
+        </ol>
+      </nav>
+
+      <fieldset class="control-group">
+        <legend>Export</legend>
+        <div class="export-actions">
+          <button type="button" id="btnExportJson" class="util-btn">Export JSON</button>
+          <button type="button" id="btnExportCsv" class="util-btn">Export CSV</button>
+          <button type="button" id="btnCopySummary" class="util-btn">Copy Text Report</button>
+        </div>
+      </fieldset>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <!-- Main Container -->
-  <main class="app-container">
-
-    <!-- Top Autopsy Verdict & Target Banner -->
-    <section class="autopsy-banner">
-      <div class="target-meta">
-        <div class="target-heading-row">
-          <h1 id="sessionTitle" class="target-title">NGC 6960 (Western Veil)</h1>
-          <span class="target-subtitle">Forensic Deep-Sky Session Autopsy</span>
+    <main class="content">
+      <header class="doc-header">
+        <div class="doc-title-row">
+          <h1 id="sessionTitle">Loading session&hellip;</h1>
+          <span id="verdictTag" class="verdict-tag">[PENDING]</span>
         </div>
-        <div id="sessionInfo" class="target-info">
-          <!-- Populated by JavaScript -->
+        <div class="doc-subrow">
+          <span id="sessionProvenance" class="mono">Source: UNKNOWN</span>
+          <span class="sep">|</span>
+          <span id="sessionQuickSummary" class="mono">--</span>
         </div>
-      </div>
+        <p id="sessionScenario" class="scenario-note"></p>
+      </header>
 
-      <div class="autopsy-verdict-box">
-        <div class="verdict-score-ring">
-          <div id="autopsyScoreVal" class="score-num">--</div>
-          <div class="score-label">Autopsy Score</div>
+      <section id="sec-metadata" class="audit-section">
+        <h2>1. Session Metadata &amp; Optical Train</h2>
+        <div class="table-wrap">
+          <table class="spec-table" aria-label="Session metadata">
+            <tbody id="metadataBody"></tbody>
+          </table>
         </div>
+      </section>
 
-        <div class="verdict-status">
-          <div id="verdictBadge" class="verdict-badge">ANALYZING...</div>
-          <div class="subscores-compact">
-            <div class="subscore-item" id="scoreSeeing" title="Seeing & Focus Quality (max 25 pts)">
-              <span>Focus:</span>
-              <div class="subscore-bar"><div class="subscore-fill" style="width: 0%;"></div></div>
-              <span class="subscore-val">--/25</span>
+      <section id="sec-findings" class="audit-section">
+        <h2>2. Cross-Evidence Diagnostic Findings</h2>
+        <p class="section-note">
+          Single-metric thresholds are never treated as proof of a single cause. Each finding cross-checks PSF evolution against temperature, guiding RMS, stellar eccentricity, corner symmetry, and sky counts.
+        </p>
+        <div id="findingsList" class="findings-list"></div>
+
+        <div class="checks-block">
+          <h3>Recommended Next-Session Checks</h3>
+          <ol id="prescriptionsList" class="checks-list"></ol>
+        </div>
+      </section>
+
+      <section id="sec-timeline" class="audit-section">
+        <h2>3. PSF &amp; Thermal Timeline</h2>
+        <figure class="plot-figure">
+          <figcaption class="plot-caption">
+            <span class="plot-name">Subframe FWHM (arcsec) vs. Ambient Temperature (&deg;C)</span>
+            <span class="plot-key">
+              <span class="key-item"><span class="swatch swatch-primary"></span>FWHM (&Prime;)</span>
+              <span class="key-item"><span class="swatch swatch-dashed"></span>Temp (&deg;C)</span>
+              <span class="key-item"><span class="swatch swatch-alert"></span>Ecc &gt; 0.50 or RMS &gt; 1.4&Prime;</span>
+            </span>
+          </figcaption>
+          <canvas id="canvasTimeline" class="plot-canvas plot-wide" aria-label="FWHM and ambient temperature timeline"></canvas>
+          <div id="timelineReadout" class="plot-readout mono">Move pointer across plot to inspect individual subframes.</div>
+        </figure>
+      </section>
+
+      <section id="sec-guiding-field" class="audit-section">
+        <h2>4. Guiding Distribution &amp; 5-Zone Field Map</h2>
+        <div class="figure-pair">
+          <figure class="plot-figure">
+            <figcaption class="plot-caption">
+              <span class="plot-name">PHD2 Tracking Error (RA vs. Dec)</span>
+              <span class="plot-key">
+                <span class="key-item"><span class="swatch swatch-nominal"></span>1&sigma; ellipse</span>
+                <span class="key-item"><span class="swatch swatch-neutral-dashed"></span>2&sigma; ellipse</span>
+              </span>
+            </figcaption>
+            <canvas id="canvasGuiding" class="plot-canvas plot-square" aria-label="PHD2 RA versus Dec guiding scatter"></canvas>
+            <div class="table-wrap compact-wrap">
+              <table class="data-table" aria-label="Guiding summary">
+                <thead>
+                  <tr>
+                    <th>RA RMS (&Prime;)</th>
+                    <th>Dec RMS (&Prime;)</th>
+                    <th>Total RMS (&Prime;)</th>
+                    <th>RA/Dec Ratio</th>
+                    <th>Samples</th>
+                  </tr>
+                </thead>
+                <tbody id="guidingSummaryBody"></tbody>
+              </table>
             </div>
-            <div class="subscore-item" id="scoreGuiding" title="Mount Guiding & Tracking Stability (max 25 pts)">
-              <span>Guide:</span>
-              <div class="subscore-bar"><div class="subscore-fill" style="width: 0%;"></div></div>
-              <span class="subscore-val">--/25</span>
+          </figure>
+
+          <figure class="plot-figure">
+            <figcaption class="plot-caption">
+              <span class="plot-name">5-Zone Focal Plane PSF &amp; Tilt</span>
+              <span class="plot-key">
+                <span class="key-item"><span class="swatch swatch-nominal"></span>&le;+20%</span>
+                <span class="key-item"><span class="swatch swatch-warn"></span>+20&ndash;45%</span>
+                <span class="key-item"><span class="swatch swatch-alert"></span>&gt;+45%</span>
+              </span>
+            </figcaption>
+            <canvas id="canvasTilt" class="plot-canvas plot-square" aria-label="Five-zone sensor focal plane PSF map"></canvas>
+            <div class="table-wrap compact-wrap">
+              <table class="data-table" aria-label="Five-zone focal plane measurements">
+                <thead>
+                  <tr>
+                    <th>Zone</th>
+                    <th class="num">FWHM (&Prime;)</th>
+                    <th class="num">&Delta; vs. Center</th>
+                    <th class="num">Eccentricity</th>
+                  </tr>
+                </thead>
+                <tbody id="tiltSummaryBody"></tbody>
+              </table>
             </div>
-            <div class="subscore-item" id="scoreTilt" title="Sensor Plane Tilt & Collimation (max 25 pts)">
-              <span>Tilt:</span>
-              <div class="subscore-bar"><div class="subscore-fill" style="width: 0%;"></div></div>
-              <span class="subscore-val">--/25</span>
+          </figure>
+        </div>
+      </section>
+
+      <section id="sec-sky" class="audit-section">
+        <h2>5. Sky Background &amp; Detected Star Count</h2>
+        <figure class="plot-figure">
+          <figcaption class="plot-caption">
+            <span class="plot-name">Relative Transparency Proxy: Sky Median (ADU) vs. Star Count</span>
+            <span class="plot-key">
+              <span class="key-item"><span class="swatch swatch-primary"></span>Sky median (ADU)</span>
+              <span class="key-item"><span class="swatch swatch-bar"></span>Detected stars</span>
+            </span>
+          </figcaption>
+          <canvas id="canvasSky" class="plot-canvas plot-wide" aria-label="Sky background median versus detected star count"></canvas>
+          <div id="skyReadout" class="plot-readout mono">Move pointer across plot to inspect background ADU and star counts.</div>
+        </figure>
+      </section>
+
+      <section id="sec-subframes" class="audit-section">
+        <h2>6. Aggregate Statistics &amp; Subframe Quality Filter</h2>
+
+        <h3>Session Distribution Summary</h3>
+        <div class="table-wrap">
+          <table class="data-table" aria-label="Session aggregate statistics">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th class="num">Mean</th>
+                <th class="num">Median</th>
+                <th class="num">Std</th>
+                <th class="num">Min</th>
+                <th class="num">Max</th>
+                <th class="num">IQR</th>
+              </tr>
+            </thead>
+            <tbody id="statsBody"></tbody>
+          </table>
+        </div>
+
+        <fieldset class="cull-fieldset">
+          <legend>Subframe Cull Thresholds</legend>
+          <div class="cull-controls">
+            <label class="cull-field">
+              <span>Max FWHM (&Prime;)</span>
+              <input type="number" id="filterFwhm" step="0.1" min="0" placeholder="none">
+            </label>
+            <label class="cull-field">
+              <span>Max Eccentricity</span>
+              <input type="number" id="filterEcc" step="0.05" min="0" max="1" placeholder="none">
+            </label>
+            <label class="cull-field">
+              <span>Max Guide RMS (&Prime;)</span>
+              <input type="number" id="filterRms" step="0.1" min="0" placeholder="none">
+            </label>
+            <label class="cull-check">
+              <input type="checkbox" id="filterShowRejected" checked>
+              <span>Show rejected rows</span>
+            </label>
+            <div class="cull-buttons">
+              <button type="button" id="btnResetFilters" class="util-btn">Reset</button>
+              <button type="button" id="btnExportKeptCsv" class="util-btn">Export Kept CSV</button>
             </div>
-            <div class="subscore-item" id="scoreSky" title="Sky Background & Transparency (max 25 pts)">
-              <span>Sky:</span>
-              <div class="subscore-bar"><div class="subscore-fill" style="width: 0%;"></div></div>
-              <span class="subscore-val">--/25</span>
-            </div>
           </div>
+          <div id="cullSummary" class="cull-summary mono">--</div>
+        </fieldset>
+
+        <div class="table-wrap table-scroll">
+          <table class="data-table" aria-label="Subframe telemetry table">
+            <thead>
+              <tr>
+                <th class="num">#</th>
+                <th>Timestamp (UTC)</th>
+                <th class="num">FWHM (&Prime;)</th>
+                <th class="num">HFD (px)</th>
+                <th class="num">Ecc</th>
+                <th class="num">Temp (&deg;C)</th>
+                <th class="num">BG (ADU)</th>
+                <th class="num">Stars</th>
+                <th class="num">RMS (&Prime;)</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody id="subframesBody"></tbody>
+          </table>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- KPI Metric Cards Grid -->
-    <section class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Median FWHM</div>
-        <div class="kpi-value-row">
-          <span id="kpiFwhm" class="kpi-value">--</span>
-          <span id="kpiFwhmStd" class="kpi-sub">--</span>
-        </div>
-      </div>
+      <section id="sec-definitions" class="audit-section">
+        <h2>7. Metric Definitions &amp; Local Python CLI</h2>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Stellar Eccentricity</div>
-        <div class="kpi-value-row">
-          <span id="kpiEcc" class="kpi-value">--</span>
-          <span class="kpi-sub">&lt; 0.35 nom</span>
-        </div>
-      </div>
+        <dl class="definitions-list">
+          <dt>Gaussian Point Spread Function &amp; FWHM</dt>
+          <dd>
+            <code class="formula">FWHM = 2 &middot; &radic;(2 ln 2) &middot; &sigma; &approx; 2.35482 &middot; &sigma;</code>
+            <p>Full Width at Half Maximum derived from the 2D Gaussian standard deviation <var>&sigma;</var>. Measured image FWHM combines atmospheric seeing, optics, focus error, tracking, and pixel sampling; it is not equated directly to atmospheric seeing.</p>
+          </dd>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Guiding Total RMS</div>
-        <div class="kpi-value-row">
-          <span id="kpiRms" class="kpi-value">--</span>
-          <span class="kpi-sub">arcsec</span>
-        </div>
-      </div>
+          <dt>Stellar Eccentricity</dt>
+          <dd>
+            <code class="formula">e = &radic;(1 &minus; b<sup>2</sup> / a<sup>2</sup>) = &radic;(1 &minus; &sigma;<sub>min</sub><sup>2</sup> / &sigma;<sub>max</sub><sup>2</sup>)</code>
+            <p>Axis-ratio measure of PSF elongation (<var>a</var> semi-major, <var>b</var> semi-minor). Values <var>e</var> &lt; 0.35 are typically visually round; <var>e</var> &gt; 0.45 indicates measurable guiding elongation, wind drift, or off-axis aberration.</p>
+          </dd>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Ambient Temp</div>
-        <div class="kpi-value-row">
-          <span id="kpiTemp" class="kpi-value">--</span>
-        </div>
-      </div>
+          <dt>Total Guiding RMS</dt>
+          <dd>
+            <code class="formula">RMS<sub>total</sub> = &radic;(RMS<sub>RA</sub><sup>2</sup> + RMS<sub>Dec</sub><sup>2</sup>)</code>
+            <p>Quadrature sum of Right Ascension and Declination guide errors from PHD2 logs. Guiding degradation is evaluated relative to image plate scale (typically targeting RMS<sub>total</sub> &le; 0.5 &times; scale) and cross-checked with stellar eccentricity.</p>
+          </dd>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Star Count (Median)</div>
-        <div class="kpi-value-row">
-          <span id="kpiStars" class="kpi-value">--</span>
-          <span class="kpi-sub">detected</span>
-        </div>
-      </div>
-    </section>
+          <dt>Critical Focus Zone (CFZ)</dt>
+          <dd>
+            <code class="formula">CFZ = &plusmn;4.88 &middot; &lambda; &middot; f<sub>#</sub><sup>2</sup> (&mu;m)</code>
+            <p>Approximate axial defocus tolerance for a &lambda;/4 wavefront error (Strehl ratio &approx; 0.80) at wavelength <var>&lambda;</var> and focal ratio <var>f</var><sub>#</sub>.</p>
+          </dd>
+        </dl>
 
-    <!-- Tab Navigation -->
-    <nav class="tab-navigation">
-      <button class="nav-tab active" data-tab="timeline">
-        <span>📈</span> Timeline &amp; PSF
-      </button>
-      <button class="nav-tab" data-tab="guiding">
-        <span>🎯</span> Mount Guiding
-      </button>
-      <button class="nav-tab" data-tab="tilt">
-        <span>📐</span> Sensor Tilt &amp; Field
-      </button>
-      <button class="nav-tab" data-tab="sky">
-        <span>🌌</span> Sky &amp; Transparency
-      </button>
-      <button class="nav-tab" data-tab="autopsy">
-        <span>🔬</span> Forensic Autopsy
-      </button>
-      <button class="nav-tab" data-tab="cli">
-        <span>💻</span> Terminal CLI
-      </button>
-    </nav>
+        <h3>Local Python Package &amp; CLI</h3>
+        <p class="section-note">
+          For raw FITS directories, ASTROPY/PHOTUTILS star detection, and local PHD2 log correlation without uploading files anywhere, run the Python CLI locally:
+        </p>
+        <pre class="cli-reference"><code>git clone https://github.com/lorenhey/astro-session-doctor.git
+cd astro-session-doctor
+pip install -e .[dev]
 
-    <!-- TAB 1: Timeline & PSF -->
-    <div class="tab-pane active" id="pane-timeline">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">
-            <span>⏱️</span> FWHM / HFD Sequence Timeline vs Ambient Temperature
-          </div>
-          <div class="chart-legend">
-            <span>🔵 FWHM (arcsec)</span>
-            <span>🟠 Temp (°C)</span>
-            <span>🔴 Trailing / Guide Alert</span>
-          </div>
-        </div>
-        <canvas id="canvasTimeline" class="chart-canvas"></canvas>
-      </div>
-    </div>
+# Audit a real directory of FITS lights and PHD2 guide logs
+asd analyze /path/to/session_folder
 
-    <!-- TAB 2: Mount Guiding -->
-    <div class="tab-pane" id="pane-guiding">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">
-            <span>🎯</span> PHD2 Polar &amp; Cartesian Tracking Error Distribution
-          </div>
-          <div class="chart-legend">
-            <span>🟢 1σ Error Ellipse</span>
-            <span>🟡 2σ Error Ellipse</span>
-            <span>Concentric 0.5" Rings</span>
-          </div>
-        </div>
-        <canvas id="canvasGuiding" class="chart-canvas"></canvas>
-      </div>
-    </div>
+# Generate and analyze a local synthetic FITS + PHD2 test session
+asd demo
 
-    <!-- TAB 3: Sensor Tilt -->
-    <div class="tab-pane" id="pane-tilt">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">
-            <span>📐</span> 5-Zone Focal Plane Tilt &amp; Stellar Elongation Vectors
-          </div>
-          <div class="chart-legend">
-            <span>🟢 Reference PSF</span>
-            <span>🟠 Mild Defocus (+20%)</span>
-            <span>🔴 Severe Tilt (+40%)</span>
-          </div>
-        </div>
-        <canvas id="canvasTilt" class="chart-canvas"></canvas>
-      </div>
-    </div>
+# Launch the local Streamlit timeline viewer
+asd gui /path/to/session_folder
 
-    <!-- TAB 4: Sky & Transparency -->
-    <div class="tab-pane" id="pane-sky">
-      <div class="chart-box">
-        <div class="chart-header">
-          <div class="chart-title">
-            <span>🌌</span> Sky Background Brightness vs Detected Star Count
-          </div>
-          <div class="chart-legend">
-            <span>🟣 Background Level (ADU)</span>
-            <span>🟡 Detected Star Count</span>
-          </div>
-        </div>
-        <canvas id="canvasSky" class="chart-canvas"></canvas>
-      </div>
-    </div>
+# Run automated unit tests
+pytest tests/ -v</code></pre>
+      </section>
 
-    <!-- TAB 5: Forensic Autopsy Findings -->
-    <div class="tab-pane" id="pane-autopsy">
-      <div class="autopsy-layout">
+      <footer class="doc-footer">
         <div>
-          <h2 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;">Identified Pathologies &amp; Forensic Diagnoses</h2>
-          <div id="findingsList">
-            <!-- Populated by JavaScript -->
-          </div>
+          <strong>astro-session-doctor</strong> v2.0.0 &middot;
+          <a href="https://github.com/lorenhey/astro-session-doctor" target="_blank" rel="noopener">GitHub Repository</a>
         </div>
-
         <div>
-          <div class="prescription-box">
-            <h2 class="prescription-title">
-              <span>🩺</span> Actionable Prescription Plan
-            </h2>
-            <ol id="prescriptionsList" class="prescription-list">
-              <!-- Populated by JavaScript -->
-            </ol>
-          </div>
+          Original source code, tests, documentation, and this static web tool are dedicated to the
+          <strong>Public Domain &mdash; <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0 Universal</a></strong>
+          (<a href="LICENSE">LICENSE</a>).
+          External Python dependencies listed in <code>pyproject.toml</code> retain their respective upstream licenses.
         </div>
-      </div>
-    </div>
+      </footer>
+    </main>
 
-    <!-- TAB 6: Terminal CLI -->
-    <div class="tab-pane" id="pane-cli">
-      <div class="cli-box">
-        <div class="cli-topbar">
-          <span class="cli-circle circle-red"></span>
-          <span class="cli-circle circle-yellow"></span>
-          <span class="cli-circle circle-green"></span>
-          <span class="cli-term-title">asd-session-shell — v2.0.0</span>
-        </div>
-        <div id="cliTerminal"></div>
-      </div>
-    </div>
+  </div>
 
-    <!-- Custom Session Upload Area -->
-    <section class="drop-zone" id="dropZone">
-      <div class="drop-icon">📁</div>
-      <div class="drop-text">Drag &amp; drop custom session file (.json or .csv) or click to browse</div>
-      <div class="drop-sub">Compatible with AstroSessionDoctor JSON exports, N.I.N.A. image session logs, and PHD2 guide logs</div>
-      <input type="file" id="fileInput" accept=".json,.csv,.txt" style="display: none;">
-    </section>
-
-    <!-- Mathematical Foundations & Forensic Methodology Section -->
-    <section class="forensics-doc">
-      <h2 class="forensics-title">📐 Mathematical &amp; Astrophotographic Forensic Methodology</h2>
-      <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 14px;">
-        AstroSessionDoctor applies rigorous optical transfer function and astrometric point spread function (PSF) models to pinpoint the root cause of image degradation:
-      </p>
-
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
-        <div class="equation-block">
-          <b>Gaussian Point Spread Function &amp; FWHM:</b><br>
-          $$\text{FWHM} = 2 \sqrt{2 \ln 2} \cdot \sigma \approx 2.35482 \cdot \sigma$$
-          Relates the standard deviation $\sigma$ of the star flux profile to the measured Full Width at Half Maximum in arcseconds.
-        </div>
-
-        <div class="equation-block">
-          <b>Stellar Eccentricity &amp; Axis Ratio:</b><br>
-          $$e = \sqrt{1 - \frac{b^2}{a^2}} = \sqrt{1 - \frac{\sigma_{\min}^2}{\sigma_{\max}^2}}$$
-          Values of $e < 0.35$ indicate circular diffraction-limited stars. $e > 0.45$ signifies tracking drift, optical coma, or severe wind buffeting.
-        </div>
-
-        <div class="equation-block">
-          <b>Total Guiding RMS (PHD2 Error Vector):</b><br>
-          $$\text{RMS}_{\text{total}} = \sqrt{\text{RMS}_{\text{RA}}^2 + \text{RMS}_{\text{Dec}}^2}$$
-          Acceptable astrophotographic guiding requires $\text{RMS}_{\text{total}} \le 0.5 \times \text{PixelScale}$.
-        </div>
-
-        <div class="equation-block">
-          <b>Critical Focus Zone (CFZ):</b><br>
-          $$\text{CFZ} = \pm 4.88 \cdot \lambda \cdot f_{\#}^2 \quad (\mu\text{m})$$
-          Calculates the depth of field before defocus induces a wave-front error exceeding $\lambda/4$ (Strehl ratio $< 0.80$).
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Footer -->
-  <footer class="app-footer">
-    AstroSessionDoctor v2.0.0 &bull; Built with precision by <a href="https://github.com/lorenhey" target="_blank" rel="noopener">Loren</a> &bull;
-    Open Source under MIT License &bull; <a href="https://github.com/lorenhey/astro-session-doctor" target="_blank" rel="noopener">GitHub Repository</a>
-  </footer>
-
-  <!-- Scripts -->
   <script src="js/asd-engine.js"></script>
   <script src="js/asd-catalog.js"></script>
   <script src="js/asd-plotter.js"></script>
-  <script src="js/asd-cli.js"></script>
   <script src="js/asd-app.js"></script>
-
 </body>
 </html>

@@ -1,7 +1,7 @@
 /**
- * AstroSessionDoctor Plotter v2.0.0
- * High-DPI Canvas 2D Multi-Panel Astronomical Visualizers
- * (c) 2026 Loren - MIT License
+ * astro-session-doctor — Canvas 2D Scientific Plotter v2.0.0
+ * Classic black-and-white publication plots adapting to Light and Dark themes.
+ * Public Domain — CC0 1.0 Universal
  */
 
 (function (root, factory) {
@@ -15,519 +15,695 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // Setup canvas for high-DPI (Retina) displays
+  function isFiniteNum(v) {
+    return typeof v === 'number' && Number.isFinite(v);
+  }
+
+  function getPalette() {
+    const isDark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
+    if (isDark) {
+      return {
+        bg: '#000000',
+        frame: '#777777',
+        grid: '#242424',
+        text: '#ffffff',
+        muted: '#a8a8a8',
+        primary: '#66b2ff',
+        secondary: '#cccccc',
+        alert: '#ff5555',
+        nominal: '#4cd964',
+        warn: '#66b2ff',
+        barFill: '#333333',
+        barStroke: '#777777',
+        crosshair: '#888888',
+        pointHalo: '#000000',
+        ellipseNominalFill: 'rgba(76, 217, 100, 0.22)',
+        ellipseWarnFill: 'rgba(102, 178, 255, 0.24)',
+        ellipseAlertFill: 'rgba(255, 85, 85, 0.26)',
+        scatterNormal: 'rgba(102, 178, 255, 0.72)',
+        scatterOutlier: 'rgba(255, 85, 85, 0.85)'
+      };
+    }
+    return {
+      bg: '#ffffff',
+      frame: '#000000',
+      grid: '#e2e2e2',
+      text: '#000000',
+      muted: '#555555',
+      primary: '#004499',
+      secondary: '#333333',
+      alert: '#c00000',
+      nominal: '#006424',
+      warn: '#004499',
+      barFill: '#d8d8d8',
+      barStroke: '#777777',
+      crosshair: '#666666',
+      pointHalo: '#ffffff',
+      ellipseNominalFill: 'rgba(0, 100, 36, 0.14)',
+      ellipseWarnFill: 'rgba(0, 68, 153, 0.16)',
+      ellipseAlertFill: 'rgba(192, 0, 0, 0.18)',
+      scatterNormal: 'rgba(0, 68, 153, 0.65)',
+      scatterOutlier: 'rgba(192, 0, 0, 0.82)'
+    };
+  }
+
   function setupCanvas(canvas) {
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
-    const width = rect.width > 0 ? rect.width : (canvas.width || 600);
-    const height = rect.height > 0 ? rect.height : (canvas.height || 300);
+    const width = rect.width > 0 ? rect.width : (canvas.width || 640);
+    const height = rect.height > 0 ? rect.height : (canvas.height || 320);
 
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
 
     const ctx = canvas.getContext('2d');
-    ctx.resetTransform && ctx.resetTransform();
+    if (ctx.resetTransform) ctx.resetTransform();
     ctx.scale(dpr, dpr);
-    return { ctx, width, height };
+    return { ctx: ctx, width: width, height: height };
   }
 
-  // Draw dark observatory grid
-  function drawGrid(ctx, x, y, w, h, xSteps = 5, ySteps = 5) {
+  function drawEmptyState(ctx, width, height, palette, message) {
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = palette.grid;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(12.5, 12.5, width - 25, height - 25);
+    ctx.fillStyle = palette.muted;
+    ctx.font = '13px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, width / 2, height / 2);
+  }
+
+  function drawPlotBox(ctx, x, y, w, h, xSteps, ySteps, palette) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
 
-    // Horizontal grid
-    for (let i = 0; i <= ySteps; i++) {
-      const gy = y + (h / ySteps) * i;
+    for (let i = 1; i < ySteps; i++) {
+      const gy = Math.round(y + (h / ySteps) * i) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x, gy);
       ctx.lineTo(x + w, gy);
       ctx.stroke();
     }
 
-    // Vertical grid
-    for (let j = 0; j <= xSteps; j++) {
-      const gx = x + (w / xSteps) * j;
+    for (let j = 1; j < xSteps; j++) {
+      const gx = Math.round(x + (w / xSteps) * j) + 0.5;
       ctx.beginPath();
       ctx.moveTo(gx, y);
       ctx.lineTo(gx, y + h);
       ctx.stroke();
     }
+
+    ctx.strokeStyle = palette.frame;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
     ctx.restore();
   }
 
   /**
-   * 1. TIMELINE CHART: FWHM / HFD vs Frame Index & Temperature
+   * 1. TIMELINE PLOT: FWHM (arcsec) vs. Ambient Temperature (C)
    */
-  function drawTimeline(canvas, session, options = {}) {
-    if (!canvas || !session || !session.frames) return;
-    const { ctx, width, height } = setupCanvas(canvas);
-    const frames = session.frames;
-    const n = frames.length;
-    if (n === 0) return;
+  function drawTimeline(canvas, session, options) {
+    if (!canvas || !session) return null;
+    const opts = options || {};
+    const palette = getPalette();
+    const setup = setupCanvas(canvas);
+    const ctx = setup.ctx;
+    const width = setup.width;
+    const height = setup.height;
 
-    // Clear background
-    ctx.fillStyle = '#0a0f1d';
+    const frames = Array.isArray(session.frames) ? session.frames : [];
+    const n = frames.length;
+    const fwhmVals = frames.map(function (f) {
+      return isFiniteNum(f.fwhm_arcsec) ? f.fwhm_arcsec : (isFiniteNum(f.fwhm_px) ? f.fwhm_px : null);
+    });
+    const validFwhm = fwhmVals.filter(isFiniteNum);
+
+    if (n === 0 || validFwhm.length === 0) {
+      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no subframe FWHM series in loaded file');
+      return null;
+    }
+
+    const tempVals = frames.map(function (f) { return isFiniteNum(f.temperature) ? f.temperature : null; });
+    const validTemps = tempVals.filter(isFiniteNum);
+    const hasTemp = validTemps.length >= 2;
+    const fwhmUnit = frames.some(function (f) { return isFiniteNum(f.fwhm_arcsec); }) ? '"' : ' px';
+
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
-    const padding = { top: 35, right: 55, bottom: 40, left: 55 };
-    const chartW = width - padding.left - padding.right;
-    const chartH = height - padding.top - padding.bottom;
+    const padding = { top: 32, right: hasTemp ? 68 : 22, bottom: 44, left: 64 };
+    const chartW = Math.max(80, width - padding.left - padding.right);
+    const chartH = Math.max(80, height - padding.top - padding.bottom);
 
-    drawGrid(ctx, padding.left, padding.top, chartW, chartH, 6, 4);
+    drawPlotBox(ctx, padding.left, padding.top, chartW, chartH, 6, 4, palette);
 
-    // Compute bounds
-    const fwhmArr = frames.map(f => f.fwhm_arcsec || f.fwhm_px || 0);
-    const tempArr = frames.map(f => f.temperature !== undefined ? f.temperature : 0);
-    const minFwhm = Math.max(0, Math.floor((Math.min(...fwhmArr) - 0.4) * 2) / 2);
-    const maxFwhm = Math.ceil((Math.max(...fwhmArr) + 0.5) * 2) / 2;
+    const minFwhm = Math.max(0, Math.floor((Math.min.apply(null, validFwhm) - 0.35) * 2) / 2);
+    const maxFwhm = Math.ceil((Math.max.apply(null, validFwhm) + 0.45) * 2) / 2;
+    const fwhmSpan = Math.max(0.5, maxFwhm - minFwhm);
 
-    const minTemp = Math.floor(Math.min(...tempArr) - 1);
-    const maxTemp = Math.ceil(Math.max(...tempArr) + 1);
+    const minTemp = hasTemp ? Math.floor(Math.min.apply(null, validTemps) - 1) : 0;
+    const maxTemp = hasTemp ? Math.ceil(Math.max.apply(null, validTemps) + 1) : 1;
+    const tempSpan = Math.max(1, maxTemp - minTemp);
 
-    const getX = (idx) => padding.left + (idx / (n - 1 || 1)) * chartW;
-    const getYFwhm = (val) => padding.top + chartH - ((val - minFwhm) / (maxFwhm - minFwhm || 1)) * chartH;
-    const getYTemp = (val) => padding.top + chartH - ((val - minTemp) / (maxTemp - minTemp || 1)) * chartH;
+    const getX = function (idx) { return padding.left + (n > 1 ? (idx / (n - 1)) * chartW : chartW / 2); };
+    const getYFwhm = function (val) { return padding.top + chartH - ((val - minFwhm) / fwhmSpan) * chartH; };
+    const getYTemp = function (val) { return padding.top + chartH - ((val - minTemp) / tempSpan) * chartH; };
 
-    // 1. Temperature curve (orange dotted)
+    // Optional hover crosshair
+    if (typeof opts.hoverIndex === 'number' && opts.hoverIndex >= 0 && opts.hoverIndex < n) {
+      const hx = Math.round(getX(opts.hoverIndex)) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = palette.crosshair;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(hx, padding.top);
+      ctx.lineTo(hx, padding.top + chartH);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Temperature dashed trace
+    if (hasTemp) {
+      ctx.save();
+      ctx.strokeStyle = palette.secondary;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < n; i++) {
+        if (!isFiniteNum(tempVals[i])) continue;
+        const x = getX(i);
+        const y = getYTemp(tempVals[i]);
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // FWHM solid trace (no glow)
     ctx.save();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = palette.primary;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    frames.forEach((f, i) => {
+    let fwhmStarted = false;
+    for (let i = 0; i < n; i++) {
+      if (!isFiniteNum(fwhmVals[i])) continue;
       const x = getX(i);
-      const y = getYTemp(f.temperature !== undefined ? f.temperature : minTemp);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
+      const y = getYFwhm(fwhmVals[i]);
+      if (!fwhmStarted) {
+        ctx.moveTo(x, y);
+        fwhmStarted = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
     ctx.stroke();
     ctx.restore();
 
-    // 2. FWHM curve (cyan with glow)
-    ctx.save();
-    ctx.shadowColor = 'rgba(56, 189, 248, 0.4)';
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    frames.forEach((f, i) => {
+    // Frame points
+    for (let i = 0; i < n; i++) {
+      if (!isFiniteNum(fwhmVals[i])) continue;
+      const f = frames[i];
       const x = getX(i);
-      const y = getYFwhm(f.fwhm_arcsec || f.fwhm_px || 0);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Dots for subframes (red if outlier / high ecc)
-    frames.forEach((f, i) => {
-      const x = getX(i);
-      const y = getYFwhm(f.fwhm_arcsec || f.fwhm_px || 0);
-      const isOutlier = (f.eccentricity || 0) > 0.5 || (f.guide_rms_total || 0) > 1.4;
+      const y = getYFwhm(fwhmVals[i]);
+      const isOutlier = (isFiniteNum(f.eccentricity) && f.eccentricity > 0.5) ||
+                        (isFiniteNum(f.guide_rms_total) && f.guide_rms_total > 1.4);
+      const isHovered = opts.hoverIndex === i;
 
       ctx.save();
       ctx.beginPath();
-      ctx.arc(x, y, isOutlier ? 4.5 : 3, 0, Math.PI * 2);
-      ctx.fillStyle = isOutlier ? '#ef4444' : '#38bdf8';
+      ctx.arc(x, y, isHovered ? 5 : (isOutlier ? 4 : 2.6), 0, Math.PI * 2);
+      ctx.fillStyle = isOutlier ? palette.alert : palette.primary;
       ctx.fill();
-      if (isOutlier) {
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
+      if (isOutlier || isHovered) {
+        ctx.strokeStyle = isHovered ? palette.text : palette.pointHalo;
+        ctx.lineWidth = 1.25;
         ctx.stroke();
       }
       ctx.restore();
-    });
+    }
 
-    // Axis Labels and Ticks
+    // Axes & tick labels
     ctx.save();
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
 
-    // Left Y Axis (FWHM)
+    // Left Y ticks (FWHM)
+    ctx.fillStyle = palette.text;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let step = 0; step <= 4; step++) {
-      const val = minFwhm + (step / 4) * (maxFwhm - minFwhm);
+      const val = minFwhm + (step / 4) * fwhmSpan;
       const y = getYFwhm(val);
-      ctx.fillText(val.toFixed(2) + '"', padding.left - 8, y);
+      ctx.fillText(val.toFixed(2) + fwhmUnit, padding.left - 8, y);
     }
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillText('FWHM (")', padding.left - 8, padding.top - 14);
-
-    // Right Y Axis (Temp)
-    ctx.fillStyle = '#f59e0b';
+    ctx.fillStyle = palette.primary;
+    ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
     ctx.textAlign = 'left';
-    for (let step = 0; step <= 4; step++) {
-      const val = minTemp + (step / 4) * (maxTemp - minTemp);
-      const y = getYTemp(val);
-      ctx.fillText(val.toFixed(1) + '°C', width - padding.right + 8, y);
-    }
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillText('Temp (°C)', width - padding.right + 8, padding.top - 14);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('FWHM (' + fwhmUnit.trim() + ')', 8, padding.top - 8);
 
-    // X Axis (Frame numbers)
-    ctx.fillStyle = '#94a3b8';
+    // Right Y ticks (Temp)
+    if (hasTemp) {
+      ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.fillStyle = palette.muted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let step = 0; step <= 4; step++) {
+        const val = minTemp + (step / 4) * tempSpan;
+        const y = getYTemp(val);
+        ctx.fillText(val.toFixed(1) + '\u00B0C', width - padding.right + 8, y);
+      }
+      ctx.fillStyle = palette.secondary;
+      ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Temp (\u00B0C)', width - 8, padding.top - 8);
+    }
+
+    // X axis ticks
+    ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+    ctx.fillStyle = palette.muted;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const numXTicks = 6;
-    for (let i = 0; i <= numXTicks; i++) {
-      const frameIdx = Math.round((i / numXTicks) * (n - 1));
+    const xTicks = Math.min(6, Math.max(1, n - 1));
+    for (let i = 0; i <= xTicks; i++) {
+      const frameIdx = Math.round((i / xTicks) * (n - 1));
       const x = getX(frameIdx);
-      ctx.fillText('#' + (frameIdx + 1), x, height - padding.bottom + 8);
+      const label = '#' + (frames[frameIdx].frame_number || (frameIdx + 1));
+      ctx.fillText(label, x, padding.top + chartH + 7);
     }
-    ctx.fillText('Subframe Sequence Timeline', padding.left + chartW / 2, height - padding.bottom + 24);
-
-    // Legend
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(padding.left + 10, 10, 14, 3);
-    ctx.fillText('FWHM (arcsec)', padding.left + 28, 13);
-
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(padding.left + 140, 10, 14, 3);
-    ctx.fillText('Ambient Temp (°C)', padding.left + 158, 13);
-
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(padding.left + 290, 11, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('Guiding/Elongation Alert', padding.left + 298, 13);
+    ctx.fillStyle = palette.text;
+    ctx.fillText('Subframe Index', padding.left + chartW / 2, height - 16);
     ctx.restore();
+
+    return { padding: padding, chartW: chartW, n: n };
   }
 
   /**
-   * 2. GUIDING SCATTER: PHD2 RA vs Dec Scatter with Error Ellipse
+   * 2. GUIDING SCATTER: PHD2 RA vs. Dec Tracking Error
    */
   function drawGuidingScatter(canvas, session) {
     if (!canvas || !session) return;
-    const { ctx, width, height } = setupCanvas(canvas);
+    const palette = getPalette();
+    const setup = setupCanvas(canvas);
+    const ctx = setup.ctx;
+    const width = setup.width;
+    const height = setup.height;
 
-    ctx.fillStyle = '#0a0f1d';
+    const samples = Array.isArray(session.guiding_samples) ? session.guiding_samples : [];
+    const stats = session.guiding_stats || null;
+    const hasStats = stats && isFiniteNum(stats.ra_rms) && isFiniteNum(stats.dec_rms);
+
+    if (samples.length === 0 && !hasStats) {
+      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no PHD2 guiding data loaded');
+      return;
+    }
+
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
-    const samples = session.guiding_samples || [];
-    const stats = session.guiding_stats || { ra_rms: 0.5, dec_rms: 0.5, total_rms: 0.71 };
-
+    const pad = 18;
     const cx = width / 2;
     const cy = height / 2;
-    const scale = Math.min(width, height) / 5.2; // 1 arcsec radius in pixels
+    const maxRadiusPx = Math.min(width, height) / 2 - pad - 18;
+    const maxArcsec = 2.0;
+    const scale = maxRadiusPx / maxArcsec;
 
-    // Target concentric circles (0.5", 1.0", 1.5", 2.0")
     ctx.save();
+    // Outer frame
+    ctx.strokeStyle = palette.grid;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+
+    // Concentric rings (0.5", 1.0", 1.5", 2.0")
     const rings = [0.5, 1.0, 1.5, 2.0];
-    rings.forEach((r, idx) => {
+    rings.forEach(function (r, idx) {
       const radius = r * scale;
-      ctx.strokeStyle = idx === 1 ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.1)';
-      ctx.lineWidth = idx === 1 ? 1.5 : 1;
+      ctx.strokeStyle = idx === 1 ? palette.frame : palette.grid;
+      ctx.lineWidth = idx === 1 ? 1.2 : 1;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
-      ctx.font = '10px monospace';
-      ctx.fillText(r.toFixed(1) + '"', cx + radius + 3, cy - 3);
+      ctx.fillStyle = palette.muted;
+      ctx.font = '10px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(r.toFixed(1) + '"', cx + radius * 0.707 + 3, cy - radius * 0.707 - 2);
     });
 
     // Crosshairs
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(cx - 2.2 * scale, cy);
-    ctx.lineTo(cx + 2.2 * scale, cy);
-    ctx.moveTo(cx, cy - 2.2 * scale);
-    ctx.lineTo(cx, cy + 2.2 * scale);
+    ctx.moveTo(cx - maxRadiusPx - 6, cy);
+    ctx.lineTo(cx + maxRadiusPx + 6, cy);
+    ctx.moveTo(cx, cy - maxRadiusPx - 6);
+    ctx.lineTo(cx, cy + maxRadiusPx + 6);
     ctx.stroke();
-
-    // 1-sigma & 2-sigma Error Ellipse
-    const raRms = stats.ra_rms || 0.5;
-    const decRms = stats.dec_rms || 0.5;
-
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)'; // Green 1-sigma
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, raRms * scale, decRms * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.5)'; // Amber 2-sigma
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, (raRms * 2) * scale, (decRms * 2) * scale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
 
     // Scatter points
-    samples.forEach(s => {
-      const sx = cx + (s.ra_err * scale);
-      const sy = cy - (s.dec_err * scale); // Inverted Y for sky Dec
-      const dist = Math.sqrt(s.ra_err ** 2 + s.dec_err ** 2);
-
+    samples.forEach(function (s) {
+      const sx = cx + s.ra_err * scale;
+      const sy = cy - s.dec_err * scale;
+      if (sx < 4 || sx > width - 4 || sy < 4 || sy > height - 4) return;
+      const dist = Math.sqrt(s.ra_err * s.ra_err + s.dec_err * s.dec_err);
       ctx.beginPath();
-      ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = dist > 1.2 ? 'rgba(239, 68, 68, 0.75)' : 'rgba(56, 189, 248, 0.55)';
+      ctx.arc(sx, sy, 2.1, 0, Math.PI * 2);
+      ctx.fillStyle = dist > 1.2 ? palette.scatterOutlier : palette.scatterNormal;
       ctx.fill();
     });
 
-    // Badge Overlay with Guiding Stats
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
-    ctx.lineWidth = 1;
-    ctx.fillRect(10, 10, 175, 75);
-    ctx.strokeRect(10, 10, 175, 75);
+    // 1-sigma & 2-sigma ellipses
+    if (hasStats) {
+      ctx.strokeStyle = palette.nominal;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, stats.ra_rms * scale, stats.dec_rms * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillText('PHD2 GUIDING STATS', 18, 26);
+      ctx.strokeStyle = palette.muted;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, stats.ra_rms * 2 * scale, stats.dec_rms * 2 * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
-    ctx.font = '11px monospace';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText(`RA RMS:   ${raRms.toFixed(2)}"`, 18, 42);
-    ctx.fillStyle = '#ec4899';
-    ctx.fillText(`Dec RMS:  ${decRms.toFixed(2)}"`, 18, 57);
-    ctx.fillStyle = '#10b981';
-    ctx.fillText(`Tot RMS:  ${stats.total_rms.toFixed(2)}"`, 18, 72);
+    // Axis orientation labels
+    ctx.fillStyle = palette.text;
+    ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText('+RA (W)', width - 8, cy + 5);
 
-    // Axis labels
-    ctx.fillStyle = '#64748b';
-    ctx.font = '10px monospace';
-    ctx.fillText('+RA (West)', cx + 1.6 * scale, cy + 14);
-    ctx.fillText('+Dec (North)', cx + 5, cy - 1.9 * scale);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('+Dec (N)', cx, 6);
     ctx.restore();
   }
 
   /**
-   * 3. SENSOR TILT & VECTOR FIELD: 5-zone quadrant PSF & Elongation
+   * 3. 5-ZONE FOCAL PLANE MAP: Corner PSF & Elongation
    */
   function drawTiltVectorField(canvas, session) {
     if (!canvas || !session) return;
-    const { ctx, width, height } = setupCanvas(canvas);
+    const palette = getPalette();
+    const setup = setupCanvas(canvas);
+    const ctx = setup.ctx;
+    const width = setup.width;
+    const height = setup.height;
 
-    ctx.fillStyle = '#0a0f1d';
+    const quad = session.quadrant_metrics || null;
+    if (!quad || !quad.center || !isFiniteNum(quad.center.fwhm)) {
+      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no 5-zone focal plane data');
+      return;
+    }
+
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
-    const quad = session.quadrant_metrics || {
-      center: { fwhm: 2.2, ecc: 0.15 },
-      top_left: { fwhm: 2.3, ecc: 0.2 },
-      top_right: { fwhm: 2.3, ecc: 0.2 },
-      bottom_left: { fwhm: 2.3, ecc: 0.2 },
-      bottom_right: { fwhm: 2.3, ecc: 0.2 }
-    };
+    const padX = 24;
+    const padTop = 18;
+    const padBottom = 30;
+    const boxW = width - padX * 2;
+    const boxH = height - padTop - padBottom;
 
-    const pad = 30;
-    const boxW = width - pad * 2;
-    const boxH = height - pad * 2;
-
-    // Draw sensor outer rectangle (simulating camera sensor border)
     ctx.save();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(pad, pad, boxW, boxH);
+    ctx.strokeStyle = palette.frame;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(Math.round(padX) + 0.5, Math.round(padTop) + 0.5, Math.round(boxW), Math.round(boxH));
 
-    // Draw sensor diagonals & cross dividing lines
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    // Sensor diagonals and center axes
+    ctx.strokeStyle = palette.grid;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(pad, pad);
-    ctx.lineTo(pad + boxW, pad + boxH);
-    ctx.moveTo(pad + boxW, pad);
-    ctx.lineTo(pad, pad + boxH);
-    ctx.moveTo(pad + boxW / 2, pad);
-    ctx.lineTo(pad + boxW / 2, pad + boxH);
-    ctx.moveTo(pad, pad + boxH / 2);
-    ctx.lineTo(pad + boxW, pad + boxH / 2);
+    ctx.moveTo(padX, padTop);
+    ctx.lineTo(padX + boxW, padTop + boxH);
+    ctx.moveTo(padX + boxW, padTop);
+    ctx.lineTo(padX, padTop + boxH);
+    ctx.moveTo(padX + boxW / 2, padTop);
+    ctx.lineTo(padX + boxW / 2, padTop + boxH);
+    ctx.moveTo(padX, padTop + boxH / 2);
+    ctx.lineTo(padX + boxW, padTop + boxH / 2);
     ctx.stroke();
 
     const zones = [
-      { name: 'Top-Left', x: pad + boxW * 0.2, y: pad + boxH * 0.2, m: quad.top_left, angle: Math.PI / 4 },
-      { name: 'Top-Right', x: pad + boxW * 0.8, y: pad + boxH * 0.2, m: quad.top_right, angle: -Math.PI / 4 },
-      { name: 'Center', x: pad + boxW * 0.5, y: pad + boxH * 0.5, m: quad.center, angle: 0 },
-      { name: 'Bottom-Left', x: pad + boxW * 0.2, y: pad + boxH * 0.8, m: quad.bottom_left, angle: -Math.PI / 4 },
-      { name: 'Bottom-Right', x: pad + boxW * 0.8, y: pad + boxH * 0.8, m: quad.bottom_right, angle: Math.PI / 4 }
+      { name: 'TL', x: padX + boxW * 0.22, y: padTop + boxH * 0.24, m: quad.top_left, angle: Math.PI / 4 },
+      { name: 'TR', x: padX + boxW * 0.78, y: padTop + boxH * 0.24, m: quad.top_right, angle: -Math.PI / 4 },
+      { name: 'Center', x: padX + boxW * 0.5, y: padTop + boxH * 0.5, m: quad.center, angle: 0 },
+      { name: 'BL', x: padX + boxW * 0.22, y: padTop + boxH * 0.76, m: quad.bottom_left, angle: -Math.PI / 4 },
+      { name: 'BR', x: padX + boxW * 0.78, y: padTop + boxH * 0.76, m: quad.bottom_right, angle: Math.PI / 4 }
     ];
 
-    const cFwhm = quad.center ? quad.center.fwhm : 2.5;
+    const cFwhm = quad.center.fwhm;
 
-    zones.forEach(z => {
-      const fwhm = z.m ? z.m.fwhm : cFwhm;
-      const ecc = z.m ? z.m.ecc : 0.2;
+    zones.forEach(function (z) {
+      const fwhm = z.m && isFiniteNum(z.m.fwhm) ? z.m.fwhm : cFwhm;
+      const ecc = z.m && isFiniteNum(z.m.ecc) ? z.m.ecc : 0;
       const deltaRatio = (fwhm - cFwhm) / (cFwhm || 1);
 
-      // Color coding: green if near center, amber if +20%, red if +40%
-      let fillColor = 'rgba(16, 185, 129, 0.25)';
-      let strokeColor = '#10b981';
+      let fillColor = palette.ellipseNominalFill;
+      let strokeColor = palette.nominal;
       if (deltaRatio > 0.45) {
-        fillColor = 'rgba(239, 68, 68, 0.35)';
-        strokeColor = '#ef4444';
+        fillColor = palette.ellipseAlertFill;
+        strokeColor = palette.alert;
       } else if (deltaRatio > 0.20) {
-        fillColor = 'rgba(245, 158, 11, 0.3)';
-        strokeColor = '#f59e0b';
+        fillColor = palette.ellipseWarnFill;
+        strokeColor = palette.warn;
       }
 
-      // Draw star PSF profile ellipse
+      const major = Math.min(21, 12 * (fwhm / cFwhm));
+      const minor = major * Math.sqrt(Math.max(0.12, 1 - ecc * ecc));
+      const vertExtent = Math.sqrt(
+        Math.pow(major * Math.sin(z.angle), 2) + Math.pow(minor * Math.cos(z.angle), 2)
+      );
+      const labelOffset = Math.max(17, Math.ceil(vertExtent) + 5);
+
       ctx.save();
       ctx.translate(z.x, z.y);
       ctx.rotate(z.angle);
 
-      const major = 14 * (fwhm / cFwhm);
-      const minor = major * Math.sqrt(Math.max(0.1, 1 - ecc ** 2));
-
       ctx.fillStyle = fillColor;
       ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(0, 0, major, minor, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // If elongated, draw vector arrow indicating direction
-      if (ecc > 0.3) {
-        ctx.strokeStyle = '#f8fafc';
+      if (ecc > 0.30) {
+        ctx.strokeStyle = palette.text;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(-major * 1.3, 0);
-        ctx.lineTo(major * 1.3, 0);
+        ctx.moveTo(-major * 1.2, 0);
+        ctx.lineTo(major * 1.2, 0);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Zone text label
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillStyle = palette.text;
+      ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(z.name, z.x, z.y - 24);
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(z.name, z.x, z.y - labelOffset);
 
-      ctx.font = '10px monospace';
       ctx.fillStyle = strokeColor;
-      ctx.fillText(`${fwhm.toFixed(2)}" (e=${ecc.toFixed(2)})`, z.x, z.y + 26);
+      ctx.font = '10px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.textBaseline = 'top';
+      ctx.fillText(fwhm.toFixed(2) + '" e=' + ecc.toFixed(2), z.x, z.y + labelOffset);
     });
 
-    // Tilt Diagnostic Footer Text
-    const tl = quad.top_left ? quad.top_left.fwhm : cFwhm;
-    const br = quad.bottom_right ? quad.bottom_right.fwhm : cFwhm;
-    const tiltPct = ((Math.abs(tl - br)) / cFwhm) * 100;
+    const tl = quad.top_left && isFiniteNum(quad.top_left.fwhm) ? quad.top_left.fwhm : cFwhm;
+    const br = quad.bottom_right && isFiniteNum(quad.bottom_right.fwhm) ? quad.bottom_right.fwhm : cFwhm;
+    const tr = quad.top_right && isFiniteNum(quad.top_right.fwhm) ? quad.top_right.fwhm : cFwhm;
+    const bl = quad.bottom_left && isFiniteNum(quad.bottom_left.fwhm) ? quad.bottom_left.fwhm : cFwhm;
+    const maxDiagPct = (Math.max(Math.abs(tl - br), Math.abs(tr - bl)) / cFwhm) * 100;
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillStyle = palette.muted;
+    ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(`Diagonal Tilt Asymmetry (TL ↔ BR): ${tiltPct.toFixed(1)}%`, pad + 6, height - 10);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('Max diagonal FWHM asymmetry: ' + maxDiagPct.toFixed(1) + '%', padX, height - 8);
     ctx.restore();
   }
 
   /**
-   * 4. SKY TRANSPARENCY & BACKGROUND GRADIENT
+   * 4. SKY BACKGROUND MEDIAN vs. DETECTED STAR COUNT
    */
-  function drawSkyTransparency(canvas, session) {
-    if (!canvas || !session || !session.frames) return;
-    const { ctx, width, height } = setupCanvas(canvas);
-    const frames = session.frames;
-    const n = frames.length;
-    if (n === 0) return;
+  function drawSkyTransparency(canvas, session, options) {
+    if (!canvas || !session) return null;
+    const opts = options || {};
+    const palette = getPalette();
+    const setup = setupCanvas(canvas);
+    const ctx = setup.ctx;
+    const width = setup.width;
+    const height = setup.height;
 
-    ctx.fillStyle = '#0a0f1d';
+    const frames = Array.isArray(session.frames) ? session.frames : [];
+    const n = frames.length;
+    const bgVals = frames.map(function (f) { return isFiniteNum(f.background_median) ? f.background_median : null; });
+    const starVals = frames.map(function (f) { return isFiniteNum(f.stars_detected) ? f.stars_detected : null; });
+    const validBg = bgVals.filter(isFiniteNum);
+    const validStars = starVals.filter(isFiniteNum);
+
+    if (n === 0 || (validBg.length === 0 && validStars.length === 0)) {
+      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no sky background or star count series');
+      return null;
+    }
+
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
-    const pad = { top: 35, right: 55, bottom: 40, left: 55 };
-    const chartW = width - pad.left - pad.right;
-    const chartH = height - pad.top - pad.bottom;
+    const pad = { top: 32, right: validStars.length > 0 ? 64 : 22, bottom: 44, left: validBg.length > 0 ? 68 : 22 };
+    const chartW = Math.max(80, width - pad.left - pad.right);
+    const chartH = Math.max(80, height - pad.top - pad.bottom);
 
-    drawGrid(ctx, pad.left, pad.top, chartW, chartH, 6, 4);
+    drawPlotBox(ctx, pad.left, pad.top, chartW, chartH, 6, 4, palette);
 
-    const bgArr = frames.map(f => f.background_median || 0);
-    const starsArr = frames.map(f => f.stars_detected || 0);
-
-    const minBg = Math.max(0, Math.floor(Math.min(...bgArr) * 0.8));
-    const maxBg = Math.ceil(Math.max(...bgArr) * 1.15);
+    const minBg = validBg.length > 0 ? Math.max(0, Math.floor(Math.min.apply(null, validBg) * 0.85)) : 0;
+    const maxBg = validBg.length > 0 ? Math.ceil(Math.max.apply(null, validBg) * 1.12) : 1;
+    const bgSpan = Math.max(10, maxBg - minBg);
 
     const minStars = 0;
-    const maxStars = Math.ceil(Math.max(...starsArr) * 1.2);
+    const maxStars = validStars.length > 0 ? Math.ceil(Math.max.apply(null, validStars) * 1.15) : 1;
+    const starSpan = Math.max(10, maxStars - minStars);
 
-    const getX = (idx) => pad.left + (idx / (n - 1 || 1)) * chartW;
-    const getYBg = (val) => pad.top + chartH - ((val - minBg) / (maxBg - minBg || 1)) * chartH;
-    const getYStars = (val) => pad.top + chartH - ((val - minStars) / (maxStars - minStars || 1)) * chartH;
+    const getX = function (idx) { return pad.left + (n > 1 ? (idx / (n - 1)) * chartW : chartW / 2); };
+    const getYBg = function (val) { return pad.top + chartH - ((val - minBg) / bgSpan) * chartH; };
+    const getYStars = function (val) { return pad.top + chartH - ((val - minStars) / starSpan) * chartH; };
 
-    // 1. Star count bars (gold/amber semi-transparent bars)
-    const barW = Math.max(2, (chartW / n) * 0.65);
-    ctx.save();
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.4)';
-    frames.forEach((f, i) => {
-      const x = getX(i) - barW / 2;
-      const y = getYStars(f.stars_detected || 0);
-      const h = pad.top + chartH - y;
-      ctx.fillRect(x, y, barW, h);
-    });
-    ctx.restore();
-
-    // 2. Sky Background line (purple glowing line)
-    ctx.save();
-    ctx.shadowColor = 'rgba(168, 85, 247, 0.5)';
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#c084fc';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    frames.forEach((f, i) => {
-      const x = getX(i);
-      const y = getYBg(f.background_median || 0);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.restore();
-
-    // Axis Labels
-    ctx.save();
-    ctx.fillStyle = '#c084fc';
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('Sky BG (ADU)', pad.left - 8, pad.top - 14);
-
-    ctx.font = '10px monospace';
-    ctx.fillStyle = '#94a3b8';
-    for (let s = 0; s <= 4; s++) {
-      const val = minBg + (s / 4) * (maxBg - minBg);
-      const y = getYBg(val);
-      ctx.fillText(Math.round(val), pad.left - 8, y + 3);
+    // Star count histogram bars
+    if (validStars.length > 0) {
+      const barW = Math.max(2, Math.min(18, (chartW / Math.max(1, n)) * 0.62));
+      ctx.save();
+      for (let i = 0; i < n; i++) {
+        if (!isFiniteNum(starVals[i])) continue;
+        const x = getX(i) - barW / 2;
+        const y = getYStars(starVals[i]);
+        const h = pad.top + chartH - y;
+        ctx.fillStyle = opts.hoverIndex === i ? palette.muted : palette.barFill;
+        ctx.strokeStyle = palette.barStroke;
+        ctx.lineWidth = 1;
+        ctx.fillRect(x, y, barW, h);
+        ctx.strokeRect(x, y, barW, h);
+      }
+      ctx.restore();
     }
 
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillStyle = '#fbbf24';
-    ctx.textAlign = 'left';
-    ctx.fillText('Star Count', width - pad.right + 8, pad.top - 14);
-
-    ctx.font = '10px monospace';
-    ctx.fillStyle = '#94a3b8';
-    for (let s = 0; s <= 4; s++) {
-      const val = minStars + (s / 4) * (maxStars - minStars);
-      const y = getYStars(val);
-      ctx.fillText(Math.round(val), width - pad.right + 8, y + 3);
+    // Hover crosshair
+    if (typeof opts.hoverIndex === 'number' && opts.hoverIndex >= 0 && opts.hoverIndex < n) {
+      const hx = Math.round(getX(opts.hoverIndex)) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = palette.crosshair;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(hx, pad.top);
+      ctx.lineTo(hx, pad.top + chartH);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // X Axis Ticks
+    // Sky background median solid line
+    if (validBg.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = palette.primary;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < n; i++) {
+        if (!isFiniteNum(bgVals[i])) continue;
+        const x = getX(i);
+        const y = getYBg(bgVals[i]);
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+
+      if (typeof opts.hoverIndex === 'number' && isFiniteNum(bgVals[opts.hoverIndex])) {
+        ctx.beginPath();
+        ctx.arc(getX(opts.hoverIndex), getYBg(bgVals[opts.hoverIndex]), 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = palette.primary;
+        ctx.fill();
+        ctx.strokeStyle = palette.text;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Axis labels
+    ctx.save();
+    ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+
+    if (validBg.length > 0) {
+      ctx.fillStyle = palette.text;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let s = 0; s <= 4; s++) {
+        const val = minBg + (s / 4) * bgSpan;
+        ctx.fillText(String(Math.round(val)), pad.left - 8, getYBg(val));
+      }
+      ctx.fillStyle = palette.primary;
+      ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Sky BG (ADU)', 8, pad.top - 8);
+    }
+
+    if (validStars.length > 0) {
+      ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.fillStyle = palette.muted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let s = 0; s <= 4; s++) {
+        const val = minStars + (s / 4) * starSpan;
+        ctx.fillText(String(Math.round(val)), width - pad.right + 8, getYStars(val));
+      }
+      ctx.fillStyle = palette.text;
+      ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Stars', width - 8, pad.top - 8);
+    }
+
+    // X ticks
+    ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
+    ctx.fillStyle = palette.muted;
     ctx.textAlign = 'center';
-    for (let i = 0; i <= 6; i++) {
-      const frameIdx = Math.round((i / 6) * (n - 1));
-      const x = getX(frameIdx);
-      ctx.fillText('#' + (frameIdx + 1), x, height - pad.bottom + 8);
+    ctx.textBaseline = 'top';
+    const xTicks = Math.min(6, Math.max(1, n - 1));
+    for (let i = 0; i <= xTicks; i++) {
+      const frameIdx = Math.round((i / xTicks) * (n - 1));
+      const label = '#' + (frames[frameIdx].frame_number || (frameIdx + 1));
+      ctx.fillText(label, getX(frameIdx), pad.top + chartH + 7);
     }
-    ctx.fillText('Subframe Sequence Timeline', pad.left + chartW / 2, height - pad.bottom + 24);
-
-    // Legend
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#c084fc';
-    ctx.fillRect(pad.left + 10, 10, 14, 3);
-    ctx.fillText('Background Median (ADU)', pad.left + 28, 13);
-
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(pad.left + 200, 10, 14, 8);
-    ctx.fillText('Detected Stars Count', pad.left + 220, 17);
+    ctx.fillStyle = palette.text;
+    ctx.fillText('Subframe Index', pad.left + chartW / 2, height - 16);
     ctx.restore();
+
+    return { padding: pad, chartW: chartW, n: n };
   }
 
   return {
-    drawTimeline,
-    drawGuidingScatter,
-    drawTiltVectorField,
-    drawSkyTransparency
+    drawTimeline: drawTimeline,
+    drawGuidingScatter: drawGuidingScatter,
+    drawTiltVectorField: drawTiltVectorField,
+    drawSkyTransparency: drawSkyTransparency
   };
 });
