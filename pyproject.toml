@@ -5,12 +5,22 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "astro-session-doctor"
 version = "2.0.0"
-description = "Interactive Astronomical Session Autopsy, PSF Timeline, Guiding RMS Diagnosis & QA Workbench"
+description = "Cross-evidence audit and diagnostic tool for astronomical acquisition sessions"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = { file = "LICENSE" }
 authors = [
-    {name = "Loren", email = "lorenhey@example.com"}
+    { name = "Loren" }
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Astronomy",
 ]
 dependencies = [
     "astropy>=6.0.0",
@@ -41,4 +51,3 @@ astro-session-doctor = "astro_session_doctor.cli.main:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
