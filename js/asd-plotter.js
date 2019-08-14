@@ -1,7 +1,8 @@
 /**
- * astro-session-doctor — Canvas 2D Scientific Plotter v2.0.0
+ * astro-session-doctor — Graficador científico Canvas 2D / Canvas 2D Scientific Plotter v1.1.0
+ * Gráficos clásicos en blanco y negro adaptables a temas Claro y Oscuro.
  * Classic black-and-white publication plots adapting to Light and Dark themes.
- * Public Domain — CC0 1.0 Universal
+ * Dominio público / Public Domain — CC0 1.0 Universal
  */
 
 (function (root, factory) {
@@ -14,6 +15,51 @@
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+
+  const PLOT_TEXT = {
+    es: {
+      emptyTimeline: 'DESCONOCIDO — no hay serie de FWHM por toma en el archivo cargado',
+      emptyGuiding: 'DESCONOCIDO — no hay datos de guiado PHD2 cargados',
+      emptyTilt: 'DESCONOCIDO — no hay datos de plano focal en 5 zonas',
+      emptySky: 'DESCONOCIDO — no hay serie de fondo de cielo ni conteo de estrellas',
+      subframeIndex: 'Índice de toma',
+      raAxis: '+AR (O)',
+      decAxis: '+Dec (N)',
+      zoneTL: 'SI',
+      zoneTR: 'SD',
+      zoneCenter: 'Centro',
+      zoneBL: 'II',
+      zoneBR: 'ID',
+      maxDiagAsym: 'Asimetría diagonal máx. de FWHM: ',
+      skyBgAxis: 'Cielo (ADU)',
+      starsAxis: 'Estrellas'
+    },
+    en: {
+      emptyTimeline: 'UNKNOWN — no subframe FWHM series in loaded file',
+      emptyGuiding: 'UNKNOWN — no PHD2 guiding data loaded',
+      emptyTilt: 'UNKNOWN — no 5-zone focal plane data',
+      emptySky: 'UNKNOWN — no sky background or star count series',
+      subframeIndex: 'Subframe Index',
+      raAxis: '+RA (W)',
+      decAxis: '+Dec (N)',
+      zoneTL: 'TL',
+      zoneTR: 'TR',
+      zoneCenter: 'Center',
+      zoneBL: 'BL',
+      zoneBR: 'BR',
+      maxDiagAsym: 'Max diagonal FWHM asymmetry: ',
+      skyBgAxis: 'Sky BG (ADU)',
+      starsAxis: 'Stars'
+    }
+  };
+
+  function resolveStrings(options) {
+    let lang = options && options.lang;
+    if (!lang && typeof document !== 'undefined') {
+      lang = document.documentElement.dataset.lang || document.documentElement.lang;
+    }
+    return lang === 'en' ? PLOT_TEXT.en : PLOT_TEXT.es;
+  }
 
   function isFiniteNum(v) {
     return typeof v === 'number' && Number.isFinite(v);
@@ -128,6 +174,7 @@
   function drawTimeline(canvas, session, options) {
     if (!canvas || !session) return null;
     const opts = options || {};
+    const txt = resolveStrings(opts);
     const palette = getPalette();
     const setup = setupCanvas(canvas);
     const ctx = setup.ctx;
@@ -142,7 +189,7 @@
     const validFwhm = fwhmVals.filter(isFiniteNum);
 
     if (n === 0 || validFwhm.length === 0) {
-      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no subframe FWHM series in loaded file');
+      drawEmptyState(ctx, width, height, palette, txt.emptyTimeline);
       return null;
     }
 
@@ -172,7 +219,6 @@
     const getYFwhm = function (val) { return padding.top + chartH - ((val - minFwhm) / fwhmSpan) * chartH; };
     const getYTemp = function (val) { return padding.top + chartH - ((val - minTemp) / tempSpan) * chartH; };
 
-    // Optional hover crosshair
     if (typeof opts.hoverIndex === 'number' && opts.hoverIndex >= 0 && opts.hoverIndex < n) {
       const hx = Math.round(getX(opts.hoverIndex)) + 0.5;
       ctx.save();
@@ -186,7 +232,6 @@
       ctx.restore();
     }
 
-    // Temperature dashed trace
     if (hasTemp) {
       ctx.save();
       ctx.strokeStyle = palette.secondary;
@@ -209,7 +254,6 @@
       ctx.restore();
     }
 
-    // FWHM solid trace (no glow)
     ctx.save();
     ctx.strokeStyle = palette.primary;
     ctx.lineWidth = 2;
@@ -229,7 +273,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Frame points
     for (let i = 0; i < n; i++) {
       if (!isFiniteNum(fwhmVals[i])) continue;
       const f = frames[i];
@@ -252,11 +295,9 @@
       ctx.restore();
     }
 
-    // Axes & tick labels
     ctx.save();
     ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
 
-    // Left Y ticks (FWHM)
     ctx.fillStyle = palette.text;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -271,7 +312,6 @@
     ctx.textBaseline = 'bottom';
     ctx.fillText('FWHM (' + fwhmUnit.trim() + ')', 8, padding.top - 8);
 
-    // Right Y ticks (Temp)
     if (hasTemp) {
       ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
       ctx.fillStyle = palette.muted;
@@ -289,7 +329,6 @@
       ctx.fillText('Temp (\u00B0C)', width - 8, padding.top - 8);
     }
 
-    // X axis ticks
     ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
     ctx.fillStyle = palette.muted;
     ctx.textAlign = 'center';
@@ -302,7 +341,7 @@
       ctx.fillText(label, x, padding.top + chartH + 7);
     }
     ctx.fillStyle = palette.text;
-    ctx.fillText('Subframe Index', padding.left + chartW / 2, height - 16);
+    ctx.fillText(txt.subframeIndex, padding.left + chartW / 2, height - 16);
     ctx.restore();
 
     return { padding: padding, chartW: chartW, n: n };
@@ -311,8 +350,9 @@
   /**
    * 2. GUIDING SCATTER: PHD2 RA vs. Dec Tracking Error
    */
-  function drawGuidingScatter(canvas, session) {
+  function drawGuidingScatter(canvas, session, options) {
     if (!canvas || !session) return;
+    const txt = resolveStrings(options);
     const palette = getPalette();
     const setup = setupCanvas(canvas);
     const ctx = setup.ctx;
@@ -324,7 +364,7 @@
     const hasStats = stats && isFiniteNum(stats.ra_rms) && isFiniteNum(stats.dec_rms);
 
     if (samples.length === 0 && !hasStats) {
-      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no PHD2 guiding data loaded');
+      drawEmptyState(ctx, width, height, palette, txt.emptyGuiding);
       return;
     }
 
@@ -339,12 +379,10 @@
     const scale = maxRadiusPx / maxArcsec;
 
     ctx.save();
-    // Outer frame
     ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
 
-    // Concentric rings (0.5", 1.0", 1.5", 2.0")
     const rings = [0.5, 1.0, 1.5, 2.0];
     rings.forEach(function (r, idx) {
       const radius = r * scale;
@@ -361,7 +399,6 @@
       ctx.fillText(r.toFixed(1) + '"', cx + radius * 0.707 + 3, cy - radius * 0.707 - 2);
     });
 
-    // Crosshairs
     ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -371,7 +408,6 @@
     ctx.lineTo(cx, cy + maxRadiusPx + 6);
     ctx.stroke();
 
-    // Scatter points
     samples.forEach(function (s) {
       const sx = cx + s.ra_err * scale;
       const sy = cy - s.dec_err * scale;
@@ -383,7 +419,6 @@
       ctx.fill();
     });
 
-    // 1-sigma & 2-sigma ellipses
     if (hasStats) {
       ctx.strokeStyle = palette.nominal;
       ctx.lineWidth = 1.8;
@@ -400,24 +435,24 @@
       ctx.setLineDash([]);
     }
 
-    // Axis orientation labels
     ctx.fillStyle = palette.text;
     ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
-    ctx.fillText('+RA (W)', width - 8, cy + 5);
+    ctx.fillText(txt.raAxis, width - 8, cy + 5);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText('+Dec (N)', cx, 6);
+    ctx.fillText(txt.decAxis, cx, 6);
     ctx.restore();
   }
 
   /**
    * 3. 5-ZONE FOCAL PLANE MAP: Corner PSF & Elongation
    */
-  function drawTiltVectorField(canvas, session) {
+  function drawTiltVectorField(canvas, session, options) {
     if (!canvas || !session) return;
+    const txt = resolveStrings(options);
     const palette = getPalette();
     const setup = setupCanvas(canvas);
     const ctx = setup.ctx;
@@ -426,7 +461,7 @@
 
     const quad = session.quadrant_metrics || null;
     if (!quad || !quad.center || !isFiniteNum(quad.center.fwhm)) {
-      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no 5-zone focal plane data');
+      drawEmptyState(ctx, width, height, palette, txt.emptyTilt);
       return;
     }
 
@@ -444,7 +479,6 @@
     ctx.lineWidth = 1.2;
     ctx.strokeRect(Math.round(padX) + 0.5, Math.round(padTop) + 0.5, Math.round(boxW), Math.round(boxH));
 
-    // Sensor diagonals and center axes
     ctx.strokeStyle = palette.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -459,11 +493,11 @@
     ctx.stroke();
 
     const zones = [
-      { name: 'TL', x: padX + boxW * 0.22, y: padTop + boxH * 0.24, m: quad.top_left, angle: Math.PI / 4 },
-      { name: 'TR', x: padX + boxW * 0.78, y: padTop + boxH * 0.24, m: quad.top_right, angle: -Math.PI / 4 },
-      { name: 'Center', x: padX + boxW * 0.5, y: padTop + boxH * 0.5, m: quad.center, angle: 0 },
-      { name: 'BL', x: padX + boxW * 0.22, y: padTop + boxH * 0.76, m: quad.bottom_left, angle: -Math.PI / 4 },
-      { name: 'BR', x: padX + boxW * 0.78, y: padTop + boxH * 0.76, m: quad.bottom_right, angle: Math.PI / 4 }
+      { name: txt.zoneTL, x: padX + boxW * 0.22, y: padTop + boxH * 0.24, m: quad.top_left, angle: Math.PI / 4 },
+      { name: txt.zoneTR, x: padX + boxW * 0.78, y: padTop + boxH * 0.24, m: quad.top_right, angle: -Math.PI / 4 },
+      { name: txt.zoneCenter, x: padX + boxW * 0.5, y: padTop + boxH * 0.5, m: quad.center, angle: 0 },
+      { name: txt.zoneBL, x: padX + boxW * 0.22, y: padTop + boxH * 0.76, m: quad.bottom_left, angle: -Math.PI / 4 },
+      { name: txt.zoneBR, x: padX + boxW * 0.78, y: padTop + boxH * 0.76, m: quad.bottom_right, angle: Math.PI / 4 }
     ];
 
     const cFwhm = quad.center.fwhm;
@@ -534,7 +568,7 @@
     ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText('Max diagonal FWHM asymmetry: ' + maxDiagPct.toFixed(1) + '%', padX, height - 8);
+    ctx.fillText(txt.maxDiagAsym + maxDiagPct.toFixed(1) + '%', padX, height - 8);
     ctx.restore();
   }
 
@@ -544,6 +578,7 @@
   function drawSkyTransparency(canvas, session, options) {
     if (!canvas || !session) return null;
     const opts = options || {};
+    const txt = resolveStrings(opts);
     const palette = getPalette();
     const setup = setupCanvas(canvas);
     const ctx = setup.ctx;
@@ -558,7 +593,7 @@
     const validStars = starVals.filter(isFiniteNum);
 
     if (n === 0 || (validBg.length === 0 && validStars.length === 0)) {
-      drawEmptyState(ctx, width, height, palette, 'UNKNOWN — no sky background or star count series');
+      drawEmptyState(ctx, width, height, palette, txt.emptySky);
       return null;
     }
 
@@ -583,7 +618,6 @@
     const getYBg = function (val) { return pad.top + chartH - ((val - minBg) / bgSpan) * chartH; };
     const getYStars = function (val) { return pad.top + chartH - ((val - minStars) / starSpan) * chartH; };
 
-    // Star count histogram bars
     if (validStars.length > 0) {
       const barW = Math.max(2, Math.min(18, (chartW / Math.max(1, n)) * 0.62));
       ctx.save();
@@ -601,7 +635,6 @@
       ctx.restore();
     }
 
-    // Hover crosshair
     if (typeof opts.hoverIndex === 'number' && opts.hoverIndex >= 0 && opts.hoverIndex < n) {
       const hx = Math.round(getX(opts.hoverIndex)) + 0.5;
       ctx.save();
@@ -615,7 +648,6 @@
       ctx.restore();
     }
 
-    // Sky background median solid line
     if (validBg.length > 0) {
       ctx.save();
       ctx.strokeStyle = palette.primary;
@@ -647,7 +679,6 @@
       ctx.restore();
     }
 
-    // Axis labels
     ctx.save();
     ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
 
@@ -663,7 +694,7 @@
       ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('Sky BG (ADU)', 8, pad.top - 8);
+      ctx.fillText(txt.skyBgAxis, 8, pad.top - 8);
     }
 
     if (validStars.length > 0) {
@@ -679,10 +710,9 @@
       ctx.font = 'bold 11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('Stars', width - 8, pad.top - 8);
+      ctx.fillText(txt.starsAxis, width - 8, pad.top - 8);
     }
 
-    // X ticks
     ctx.font = '11px "Liberation Mono", "DejaVu Sans Mono", Consolas, monospace';
     ctx.fillStyle = palette.muted;
     ctx.textAlign = 'center';
@@ -694,7 +724,7 @@
       ctx.fillText(label, getX(frameIdx), pad.top + chartH + 7);
     }
     ctx.fillStyle = palette.text;
-    ctx.fillText('Subframe Index', pad.left + chartW / 2, height - 16);
+    ctx.fillText(txt.subframeIndex, pad.left + chartW / 2, height - 16);
     ctx.restore();
 
     return { padding: pad, chartW: chartW, n: n };

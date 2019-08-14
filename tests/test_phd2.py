@@ -4,7 +4,7 @@ from astro_session_doctor.engine.parsers.phd2_parser import Phd2Parser
 
 def test_phd2_parser_basic(tmp_path):
     log_content = """PHD2 version 2.6.11
-Guiding Begins at 2026-09-14 21:00:00
+Guiding Begins at 2022-09-14 21:00:00
 Equipment Profile = Default
 Pixel scale = 1.48 arc-sec/px, Binning = 1, Focal length = 530 mm
 Frame,Time,mount,dx,dy,RARawDistance,DECRawDistance,RAGuideDistance,DECGuideDistance,RADuration,RADirection,DECDuration,DECDirection,XStep,YStep,StarMass,SNR,ErrorCode

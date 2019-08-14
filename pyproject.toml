@@ -4,14 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "astro-session-doctor"
-version = "2.0.0"
-description = "Cross-evidence audit and diagnostic tool for astronomical acquisition sessions"
+version = "1.1.0"
+description = "Herramienta de análisis para sesiones de captura astronómica (métricas FITS y registros de guiado PHD2) / Analysis tool for astronomical imaging sessions (FITS metrics and PHD2 guide logs)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
-authors = [
-    { name = "Loren" }
-]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",

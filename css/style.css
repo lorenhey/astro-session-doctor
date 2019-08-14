@@ -1,6 +1,6 @@
-/* astro-session-doctor — Classic Observatory Audit Stylesheet
- * Public Domain — CC0 1.0 Universal
- * Pure classic Light (white/black) and Dark (black/white) themes with System default.
+/* astro-session-doctor — Hoja de estilos clásica de auditoría / Classic Observatory Audit Stylesheet
+ * Dominio público / Public Domain — CC0 1.0 Universal
+ * Temas Claro (blanco/negro) y Oscuro (negro/blanco) con preferencia del Sistema por defecto.
  */
 
 :root {
@@ -368,6 +368,53 @@ input:focus-visible {
   font-weight: 700;
   line-height: 1.25;
   color: var(--fg);
+}
+
+.doc-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Language segmented toggle: ES / EN */
+.lang-toggle {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1fr);
+  border: 1px solid var(--border);
+}
+
+.lang-btn {
+  appearance: none;
+  background-color: var(--bg);
+  color: var(--fg-secondary);
+  border: none;
+  border-right: 1px solid var(--border);
+  padding: 4px 9px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lang-btn:last-child {
+  border-right: none;
+}
+
+.lang-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--fg);
+}
+
+.lang-btn[aria-pressed="true"] {
+  background-color: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.lang-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .verdict-tag {

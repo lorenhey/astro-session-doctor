@@ -1,14 +1,17 @@
+"""Analizador de registros de guiado PHD2 y cálculo de RMS / PHD2 guide log parser and RMS calculator."""
+
 import re
 from datetime import datetime
 import pandas as pd
 from typing import List, Dict, Any, Optional
 
+
 class Phd2Parser:
-    """Parses PHD2 guide log files."""
+    """Procesa archivos de registro de guiado PHD2 / Parses PHD2 guide log files."""
 
     @staticmethod
     def parse(filepath: str) -> List[Dict[str, Any]]:
-        """Parses a PHD2 guide log and returns a list of guiding sequences (sessions)."""
+        """Procesa un registro de guiado PHD2 y devuelve las secuencias detectadas / Parses a PHD2 guide log and returns a list of guiding sequences (sessions)."""
         sessions = []
         current_session = None
         data_rows = []
@@ -24,10 +27,10 @@ class Phd2Parser:
                     if current_session and data_rows:
                         current_session['data'] = pd.DataFrame(data_rows, columns=columns)
                         sessions.append(current_session)
-                        
+
                     current_session = {'start_time_str': line.split("at")[1].strip(), 'metadata': {}}
                     data_rows = []
-                    
+
                     # Try to parse start time
                     try:
                         current_session['start_time'] = datetime.strptime(current_session['start_time_str'], "%Y-%m-%d %H:%M:%S")
@@ -56,7 +59,7 @@ class Phd2Parser:
                     if len(parts) == len(columns):
                         try:
                             # Convert to floats where possible
-                            row = [float(p) if p.replace('.','',1).replace('-','',1).isdigit() else p for p in parts]
+                            row = [float(p) if p.replace('.', '', 1).replace('-', '', 1).isdigit() else p for p in parts]
                             data_rows.append(row)
                         except Exception:
                             pass
@@ -69,13 +72,13 @@ class Phd2Parser:
 
     @staticmethod
     def calculate_rms(df: pd.DataFrame, pixel_scale: Optional[float] = None) -> Dict[str, float]:
-        """Calculates RMS error from a PHD2 data frame."""
+        """Calcula el error RMS en AR, Dec y total desde un DataFrame de PHD2 / Calculates RMS error from a PHD2 data frame."""
         if 'RARawDistance' not in df.columns or 'DECRawDistance' not in df.columns:
             return {}
 
         ra_err = df['RARawDistance'].astype(float)
         dec_err = df['DECRawDistance'].astype(float)
-        
+
         # Simple RMS calculation
         ra_rms_px = (ra_err ** 2).mean() ** 0.5
         dec_rms_px = (dec_err ** 2).mean() ** 0.5

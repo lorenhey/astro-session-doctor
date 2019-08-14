@@ -1,31 +1,31 @@
-name: Bug Report
-description: Create a report to help us improve Astro Session Doctor
+name: Reporte de error / Bug Report
+description: Crear un reporte para ayudar a mejorar Astro Session Doctor / Create a report to help us improve Astro Session Doctor
 title: "[BUG] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to fill out this bug report!
+        Gracias por completar este reporte de error / Thanks for taking the time to fill out this bug report.
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: A clear and concise description of what the bug is.
-      placeholder: Tell us what went wrong...
+      label: Descripción / Description
+      description: Descripción clara y concisa del error / A clear and concise description of what the bug is.
+      placeholder: Describa qué ocurrió / Tell us what went wrong...
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: Steps to Reproduce
-      description: Steps to reproduce the behavior.
+      label: Pasos para reproducir / Steps to Reproduce
+      description: Pasos para reproducir el comportamiento / Steps to reproduce the behavior.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
-      description: A clear and concise description of what you expected to happen.
+      label: Comportamiento esperado / Expected behavior
+      description: Descripción clara y concisa de lo que esperaba que ocurriera / A clear and concise description of what you expected to happen.
     validations:
       required: true

@@ -1,3 +1,5 @@
+"""Lector y normalizador de encabezados FITS / FITS header reader and keyword normalizer."""
+
 import os
 from typing import Optional, Dict, Any
 from datetime import datetime
@@ -5,9 +7,10 @@ from astropy.io import fits
 from astropy.time import Time
 from ..models.session import Frame
 
+
 class FitsReader:
-    """Reads FITS files and extracts normalized metadata."""
-    
+    """Lee archivos FITS y extrae metadatos normalizados / Reads FITS files and extracts normalized metadata."""
+
     # Common FITS keyword aliases used by different acquisition software
     ALIASES = {
         'EXPTIME': ['EXPTIME', 'EXPOSURE'],
@@ -35,14 +38,14 @@ class FitsReader:
 
     @classmethod
     def read_metadata(cls, filepath: str) -> Frame:
-        """Reads a FITS file and returns a Frame object with metadata."""
+        """Lee un archivo FITS y devuelve un objeto Frame con sus metadatos / Reads a FITS file and returns a Frame object with metadata."""
         with fits.open(filepath, ignore_missing_end=True) as hdul:
             header = hdul[0].header
-            
+
             # Extract values using aliases
             exptime = cls._get_header_value(header, cls.ALIASES['EXPTIME']) or 0.0
             date_obs_str = cls._get_header_value(header, cls.ALIASES['DATE-OBS'])
-            
+
             # Parse timestamp
             try:
                 if date_obs_str:

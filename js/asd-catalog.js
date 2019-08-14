@@ -1,7 +1,8 @@
 /**
- * astro-session-doctor — Synthetic Reference Sessions Catalog v2.0.0
+ * astro-session-doctor — Catálogo de sesiones sintéticas de referencia / Synthetic Reference Sessions Catalog v1.1.0
+ * Seis conjuntos de datos sintéticos deterministas que ilustran modos de falla habituales en captura.
  * Six deterministic synthetic datasets illustrating common acquisition failure modes.
- * Public Domain — CC0 1.0 Universal
+ * Dominio público / Public Domain — CC0 1.0 Universal
  */
 
 (function (root, factory) {
@@ -81,7 +82,7 @@
         frames.push({
           frame_number: i + 1,
           time_offset_min: i * 5,
-          timestamp: utcTimestamp('2026-09-14', 21, i * 5),
+          timestamp: utcTimestamp('2022-09-14', 21, i * 5),
           fwhm_arcsec: fwhm,
           fwhm_px: fwhm_px,
           hfd_px: hfd_px,
@@ -104,8 +105,8 @@
 
       sessions.push({
         id: 'ngc-6960',
-        name: 'NGC 6960 — Thermal Focus Drift (Synthetic)',
-        provenance: 'Synthetic reference dataset',
+        name: 'NGC 6960 — Deriva térmica de enfoque (Sintética)',
+        provenance: 'Conjunto sintético de referencia',
         target: 'NGC 6960 (Caldwell 34)',
         telescope: 'TS-Optics Photoline 102mm f/7 FPL53 + 0.79x Reducer',
         camera: 'ZWO ASI2600MM Pro (APS-C)',
@@ -113,7 +114,23 @@
         pixelScale_arcsec: scale,
         filter: 'OIII (3 nm)',
         exposure_sec: 300,
-        intendedPathology: 'Synthetic case: ambient temperature drops ~3.9 C over 3.7 h without refocusing while guiding RMS and eccentricity remain stable.',
+        intendedPathology: 'Caso sintético: la temperatura ambiental desciende ~3.9 °C durante 3.7 h sin reenfocar mientras el RMS de guiado y la excentricidad permanecen estables.',
+        i18n: {
+          es: {
+            name: 'NGC 6960 — Deriva térmica de enfoque (Sintética)',
+            provenance: 'Conjunto sintético de referencia',
+            target: 'NGC 6960 (Caldwell 34)',
+            filter: 'OIII (3 nm)',
+            intendedPathology: 'Caso sintético: la temperatura ambiental desciende ~3.9 °C durante 3.7 h sin reenfocar mientras el RMS de guiado y la excentricidad permanecen estables.'
+          },
+          en: {
+            name: 'NGC 6960 — Thermal Focus Drift (Synthetic)',
+            provenance: 'Synthetic reference dataset',
+            target: 'NGC 6960 (Caldwell 34)',
+            filter: 'OIII (3 nm)',
+            intendedPathology: 'Synthetic case: ambient temperature drops ~3.9 °C over 3.7 h without refocusing while guiding RMS and eccentricity remain stable.'
+          }
+        },
         guiding_stats: { ra_rms: 0.45, dec_rms: 0.42, total_rms: 0.62 },
         quadrant_metrics: {
           center: { fwhm: 3.12, ecc: 0.22 },
@@ -154,7 +171,7 @@
         frames.push({
           frame_number: i + 1,
           time_offset_min: i * 4,
-          timestamp: utcTimestamp('2026-05-18', 22, i * 4),
+          timestamp: utcTimestamp('2022-05-18', 22, i * 4),
           fwhm_arcsec: fwhm,
           fwhm_px: fwhm_px,
           hfd_px: hfd_px,
@@ -177,16 +194,32 @@
 
       sessions.push({
         id: 'm51',
-        name: 'M51 — Dec Backlash & Tracking Instability (Synthetic)',
-        provenance: 'Synthetic reference dataset',
+        name: 'M51 — Juego en Dec e inestabilidad de seguimiento (Sintética)',
+        provenance: 'Conjunto sintético de referencia',
         target: 'M51 / NGC 5194',
         telescope: 'Sky-Watcher Esprit 120ED APO Triplet',
         camera: 'QHY268M (IMX571)',
         focalLength_mm: 840,
         pixelScale_arcsec: scale,
-        filter: 'Luminance',
+        filter: 'Luminancia',
         exposure_sec: 240,
-        intendedPathology: 'Synthetic case: periodic Declination excursions (Dec RMS 1.48") paired with elevated stellar eccentricity (median e ~ 0.56) and stable ambient temperature.',
+        intendedPathology: 'Caso sintético: excursiones periódicas en Declinación (RMS Dec 1.48") acompañadas de excentricidad estelar elevada (mediana e ~ 0.56) con temperatura ambiental estable.',
+        i18n: {
+          es: {
+            name: 'M51 — Juego en Dec e inestabilidad de seguimiento (Sintética)',
+            provenance: 'Conjunto sintético de referencia',
+            target: 'M51 / NGC 5194',
+            filter: 'Luminancia',
+            intendedPathology: 'Caso sintético: excursiones periódicas en Declinación (RMS Dec 1.48") acompañadas de excentricidad estelar elevada (mediana e ~ 0.56) con temperatura ambiental estable.'
+          },
+          en: {
+            name: 'M51 — Dec Backlash & Tracking Instability (Synthetic)',
+            provenance: 'Synthetic reference dataset',
+            target: 'M51 / NGC 5194',
+            filter: 'Luminance',
+            intendedPathology: 'Synthetic case: periodic Declination excursions (Dec RMS 1.48") paired with elevated stellar eccentricity (median e ~ 0.56) and stable ambient temperature.'
+          }
+        },
         guiding_stats: { ra_rms: 0.48, dec_rms: 1.48, total_rms: 1.56 },
         quadrant_metrics: {
           center: { fwhm: 2.85, ecc: 0.55 },
@@ -224,7 +257,7 @@
         frames.push({
           frame_number: i + 1,
           time_offset_min: i * 5,
-          timestamp: utcTimestamp('2026-11-05', 23, i * 5),
+          timestamp: utcTimestamp('2022-11-05', 23, i * 5),
           fwhm_arcsec: fwhm,
           fwhm_px: fwhm_px,
           hfd_px: hfd_px,
@@ -247,16 +280,32 @@
 
       sessions.push({
         id: 'ic-405',
-        name: 'IC 405 — Corner FWHM Gradient / Sensor Tilt (Synthetic)',
-        provenance: 'Synthetic reference dataset',
+        name: 'IC 405 — Gradiente de FWHM en esquinas / Tilt del sensor (Sintética)',
+        provenance: 'Conjunto sintético de referencia',
         target: 'IC 405 (Sh2-229)',
         telescope: 'Askar FRA600 f/5.6 Quintuplet Petzval',
         camera: 'ZWO ASI6200MC Pro (Full Frame)',
         focalLength_mm: 600,
         pixelScale_arcsec: scale,
-        filter: 'Dual-band Ha/OIII',
+        filter: 'Doble banda Ha/OIII',
         exposure_sec: 300,
-        intendedPathology: 'Synthetic case: stable guiding and temporal FWHM, but persistent diagonal corner FWHM asymmetry (Center 2.15", Top-Left 2.22", Bottom-Right 4.25").',
+        intendedPathology: 'Caso sintético: guiado y FWHM temporal estables, pero asimetría diagonal persistente de FWHM en esquinas (Centro 2.15", Sup.-Izq. 2.22", Inf.-Der. 4.25").',
+        i18n: {
+          es: {
+            name: 'IC 405 — Gradiente de FWHM en esquinas / Tilt del sensor (Sintética)',
+            provenance: 'Conjunto sintético de referencia',
+            target: 'IC 405 (Sh2-229)',
+            filter: 'Doble banda Ha/OIII',
+            intendedPathology: 'Caso sintético: guiado y FWHM temporal estables, pero asimetría diagonal persistente de FWHM en esquinas (Centro 2.15", Sup.-Izq. 2.22", Inf.-Der. 4.25").'
+          },
+          en: {
+            name: 'IC 405 — Corner FWHM Gradient / Sensor Tilt (Synthetic)',
+            provenance: 'Synthetic reference dataset',
+            target: 'IC 405 (Sh2-229)',
+            filter: 'Dual-band Ha/OIII',
+            intendedPathology: 'Synthetic case: stable guiding and temporal FWHM, but persistent diagonal corner FWHM asymmetry (Center 2.15", Top-Left 2.22", Bottom-Right 4.25").'
+          }
+        },
         guiding_stats: { ra_rms: 0.42, dec_rms: 0.39, total_rms: 0.57 },
         quadrant_metrics: {
           center: { fwhm: 2.15, ecc: 0.16, angle_deg: 0 },
@@ -298,7 +347,7 @@
         frames.push({
           frame_number: i + 1,
           time_offset_min: i * 5,
-          timestamp: utcTimestamp('2026-12-10', 22, i * 5),
+          timestamp: utcTimestamp('2022-12-10', 22, i * 5),
           fwhm_arcsec: fwhm,
           fwhm_px: fwhm_px,
           hfd_px: hfd_px,
@@ -323,8 +372,8 @@
 
       sessions.push({
         id: 'b33',
-        name: 'B33 — Transient Wind / Cable Snag Spikes (Synthetic)',
-        provenance: 'Synthetic reference dataset',
+        name: 'B33 — Picos transitorios por viento / enganche de cable (Sintética)',
+        provenance: 'Conjunto sintético de referencia',
         target: 'Barnard 33 / IC 434',
         telescope: 'Celestron EdgeHD 8" + 0.7x Reducer',
         camera: 'ZWO ASI533MM Pro',
@@ -332,7 +381,23 @@
         pixelScale_arcsec: scale,
         filter: 'Ha (7 nm)',
         exposure_sec: 300,
-        intendedPathology: 'Synthetic case: isolated cluster of 7 trailed subframes (#18–#24) with simultaneous RMS and eccentricity spikes amidst otherwise stable guiding.',
+        intendedPathology: 'Caso sintético: grupo aislado de 7 tomas movidas (#18–#24) con picos simultáneos de RMS y excentricidad en medio de un guiado por lo demás estable.',
+        i18n: {
+          es: {
+            name: 'B33 — Picos transitorios por viento / enganche de cable (Sintética)',
+            provenance: 'Conjunto sintético de referencia',
+            target: 'Barnard 33 / IC 434',
+            filter: 'Ha (7 nm)',
+            intendedPathology: 'Caso sintético: grupo aislado de 7 tomas movidas (#18–#24) con picos simultáneos de RMS y excentricidad en medio de un guiado por lo demás estable.'
+          },
+          en: {
+            name: 'B33 — Transient Wind / Cable Snag Spikes (Synthetic)',
+            provenance: 'Synthetic reference dataset',
+            target: 'Barnard 33 / IC 434',
+            filter: 'Ha (7 nm)',
+            intendedPathology: 'Synthetic case: isolated cluster of 7 trailed subframes (#18–#24) with simultaneous RMS and eccentricity spikes amidst otherwise stable guiding.'
+          }
+        },
         guiding_stats: { ra_rms: 0.88, dec_rms: 0.79, total_rms: 1.18 },
         quadrant_metrics: {
           center: { fwhm: 2.35, ecc: 0.29 },
@@ -384,7 +449,7 @@
         frames.push({
           frame_number: i + 1,
           time_offset_min: i * 3,
-          timestamp: utcTimestamp('2026-10-18', 21, i * 3),
+          timestamp: utcTimestamp('2022-10-18', 21, i * 3),
           fwhm_arcsec: fwhm,
           fwhm_px: fwhm_px,
           hfd_px: hfd_px,
@@ -407,16 +472,32 @@
 
       sessions.push({
         id: 'm31',
-        name: 'M31 — Cloud Attenuation & Sky Background Surge (Synthetic)',
-        provenance: 'Synthetic reference dataset',
+        name: 'M31 — Atenuación por nubes y alza de fondo de cielo (Sintética)',
+        provenance: 'Conjunto sintético de referencia',
         target: 'M31 / NGC 224',
         telescope: 'William Optics Zenithstar 73 III APO',
         camera: 'Canon EOS Ra (Full Frame)',
         focalLength_mm: 430,
         pixelScale_arcsec: scale,
-        filter: 'Broadband RGB',
+        filter: 'RGB banda ancha',
         exposure_sec: 180,
-        intendedPathology: 'Synthetic case: star counts fall by ~65% during frames #21–#35 while sky background ADU surges, followed by a steady background ramp from frame #36 onward.',
+        intendedPathology: 'Caso sintético: el conteo de estrellas cae ~65% entre las tomas #21–#35 mientras el fondo de cielo en ADU se dispara, seguido de una rampa creciente de fondo desde la toma #36.',
+        i18n: {
+          es: {
+            name: 'M31 — Atenuación por nubes y alza de fondo de cielo (Sintética)',
+            provenance: 'Conjunto sintético de referencia',
+            target: 'M31 / NGC 224',
+            filter: 'RGB banda ancha',
+            intendedPathology: 'Caso sintético: el conteo de estrellas cae ~65% entre las tomas #21–#35 mientras el fondo de cielo en ADU se dispara, seguido de una rampa creciente de fondo desde la toma #36.'
+          },
+          en: {
+            name: 'M31 — Cloud Attenuation & Sky Background Surge (Synthetic)',
+            provenance: 'Synthetic reference dataset',
+            target: 'M31 / NGC 224',
+            filter: 'Broadband RGB',
+            intendedPathology: 'Synthetic case: star counts fall by ~65% during frames #21–#35 while sky background ADU surges, followed by a steady background ramp from frame #36 onward.'
+          }
+        },
         guiding_stats: { ra_rms: 0.44, dec_rms: 0.40, total_rms: 0.59 },
         quadrant_metrics: {
           center: { fwhm: 2.45, ecc: 0.22 },
@@ -455,7 +536,7 @@
         frames.push({
           frame_number: i + 1,
           time_offset_min: i * 5,
-          timestamp: utcTimestamp('2026-10-25', 22, i * 5),
+          timestamp: utcTimestamp('2022-10-25', 22, i * 5),
           fwhm_arcsec: fwhm,
           fwhm_px: fwhm_px,
           hfd_px: hfd_px,
@@ -478,16 +559,32 @@
 
       sessions.push({
         id: 'ngc-253',
-        name: 'NGC 253 — Nominal Reference Session (Synthetic)',
-        provenance: 'Synthetic reference dataset',
-        target: 'NGC 253 (Sculptor Galaxy)',
+        name: 'NGC 253 — Sesión nominal de referencia (Sintética)',
+        provenance: 'Conjunto sintético de referencia',
+        target: 'NGC 253 (Galaxia del Escultor)',
         telescope: 'PlaneWave CDK14 f/7.2',
         camera: 'Moravian C3-61000 PRO (IMX455)',
         focalLength_mm: 2563,
         pixelScale_arcsec: scale,
-        filter: 'Luminance',
+        filter: 'Luminancia',
         exposure_sec: 300,
-        intendedPathology: 'Synthetic nominal baseline: stable FWHM (~1.72"), sub-0.4" guiding RMS, uniform 5-zone field flatness, and constant sky background.',
+        intendedPathology: 'Línea base sintética nominal: FWHM estable (~1.72"), RMS de guiado por debajo de 0.4", planitud de campo uniforme en las 5 zonas y fondo de cielo constante.',
+        i18n: {
+          es: {
+            name: 'NGC 253 — Sesión nominal de referencia (Sintética)',
+            provenance: 'Conjunto sintético de referencia',
+            target: 'NGC 253 (Galaxia del Escultor)',
+            filter: 'Luminancia',
+            intendedPathology: 'Línea base sintética nominal: FWHM estable (~1.72"), RMS de guiado por debajo de 0.4", planitud de campo uniforme en las 5 zonas y fondo de cielo constante.'
+          },
+          en: {
+            name: 'NGC 253 — Nominal Reference Session (Synthetic)',
+            provenance: 'Synthetic reference dataset',
+            target: 'NGC 253 (Sculptor Galaxy)',
+            filter: 'Luminance',
+            intendedPathology: 'Synthetic nominal baseline: stable FWHM (~1.72"), sub-0.4" guiding RMS, uniform 5-zone field flatness, and constant sky background.'
+          }
+        },
         guiding_stats: { ra_rms: 0.28, dec_rms: 0.26, total_rms: 0.38 },
         quadrant_metrics: {
           center: { fwhm: 1.72, ecc: 0.16 },
@@ -514,9 +611,19 @@
     return CATALOG;
   }
 
+  function getLocalizedField(session, field, lang) {
+    if (!session) return null;
+    const code = lang === 'en' ? 'en' : 'es';
+    if (session.i18n && session.i18n[code] && session.i18n[code][field] !== undefined) {
+      return session.i18n[code][field];
+    }
+    return session[field];
+  }
+
   return {
     CATALOG: CATALOG,
     getSessionById: getSessionById,
-    getAllSessions: getAllSessions
+    getAllSessions: getAllSessions,
+    getLocalizedField: getLocalizedField
   };
 });
